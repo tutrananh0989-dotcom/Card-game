@@ -1,0 +1,79 @@
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.display-font {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.hero {
+  background:
+    repeating-linear-gradient(130deg, #ffffff05 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 77% 44%, #346548, #133629 76%);
+}
+
+.card-fan {
+  position: relative;
+  min-height: 20rem;
+}
+
+.playing-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 8rem;
+  aspect-ratio: 5 / 7;
+  place-items: center;
+  border: 1px solid #d8c7a5;
+  border-radius: 0.8rem;
+  background: #fff5df;
+  box-shadow: 0 12px 24px #081f15a6, inset 0 0 0 5px #fffaf0, inset 0 0 0 6px #d8c7a5;
+  color: #183c31;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.playing-card span {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  line-height: 1;
+}
+
+.playing-card strong {
+  font-size: 4rem;
+  line-height: 1;
+}
+
+.playing-card--club {
+  transform: translate(-95%, -42%) rotate(-22deg);
+}
+
+.playing-card--heart {
+  color: #a13037;
+  transform: translate(-50%, -54%) rotate(2deg);
+}
+
+.playing-card--spade {
+  transform: translate(-5%, -40%) rotate(23deg);
+}
+
+@media (min-width: 48rem) {
+  .card-fan {
+    min-height: 25rem;
+  }
+}
+
+@media (max-width: 29rem) {
+  .card-fan {
+    min-height: 14rem;
+  }
+
+  .playing-card {
+    width: 5.5rem;
+  }
+
+  .playing-card strong {
+    font-size: 3rem;
+  }
+}

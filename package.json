@@ -1,0 +1,8 @@
+{
+  "name": "song-bai-viet",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
