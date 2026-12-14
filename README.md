@@ -8,6 +8,7 @@ Trang chơi bài với bot ngay trên trình duyệt. Các bàn chơi gồm **Ti
 - [Luật Tiến Lên Miền Bắc](games/tien-len-mb/RULES.md)
 - [Luật Sâm Lốc](games/sam-loc/RULES.md)
 - [Luật Bài Tấn](games/tan/RULES.md)
+- [Luật Cát Tê (Sắt Tê)](games/catte/RULES.md)
 - [Luật Liêng](games/lieng/RULES.md)
 - [Luật Xì Tố 5 lá](games/xi-to/RULES.md)
 - [Luật Poker Texas Hold’em](games/poker/RULES.md)

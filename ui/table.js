@@ -187,9 +187,10 @@ export function createTable(root, { onResult }) {
       selectedTarget = targets.size === 1 ? targets.values().next().value : undefined;
       tanTable.render(state, targets);
     }
-    elements.pile.innerHTML = tableCards.map((card) => renderCard(card)).join('');
+    elements.pile.innerHTML = tableCards.map((card) => renderCard(card, { faceDown: card === null })).join('');
     elements.pileEmpty.textContent = state.tableNote ?? 'Chưa có lá bài nào trên bàn';
-    elements.pileEmpty.hidden = usesTanLayout || usesPhomLayout || (tableCards.length > 0 && !state.betting) || Boolean(state.result && state.tableNote);
+    elements.pileEmpty.hidden = usesTanLayout || usesPhomLayout || (tableCards.length > 0 && !state.tableNote) ||
+      Boolean(state.result && state.tableNote);
     elements.log.replaceChildren(...(state.log ?? []).slice(-5).reverse().map((message) => {
       const entry = document.createElement('li');
       entry.textContent = message;

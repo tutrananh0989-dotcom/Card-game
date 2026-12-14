@@ -7,6 +7,7 @@ export const catalog = [
       { id: 'tien-len-mb', name: 'Tiến Lên Miền Bắc' },
       { id: 'sam-loc', name: 'Sâm lốc' },
       { id: 'tan', name: 'Bài Tấn' },
+      { id: 'catte', name: 'Cát Tê (Sắt Tê)' },
     ],
   },
   {

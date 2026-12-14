@@ -1,0 +1,7 @@
+{
+  "objective": "Thắng vòng so bài cuối cùng hoặc thắng trắng ngay sau khi chia.",
+  "dealing": "Bàn có 2–6 người, mặc định 4. Mỗi người nhận 6 lá. Người ăn vòng trước mở vòng kế.",
+  "ranking": "Hạng tăng dần từ 2 đến Át. Muốn ăn tùng phải đánh lá cao hơn đúng chất lá đang dẫn. Bạn cũng có thể úp một lá bất kỳ.",
+  "specialRules": "Không ăn vòng nào trong bốn vòng đầu thì chết tùng. Người thắng vòng 4 chưng ở vòng 5. Úp ở vòng 5 thì rời cuộc so bài. Người thắng vòng 5 mở vòng 6, và lá cao nhất cùng chất với lá mở thắng. Thắng trắng với tứ quý, sáu lá đồng chất hoặc sáu lá đều nhỏ hơn 6.",
+  "tips": "Tranh ít nhất một tùng trong bốn vòng đầu. Khi đã có tùng, cân nhắc úp lá nhỏ để giữ lá lớn cho Chưng và So bài."
+}
