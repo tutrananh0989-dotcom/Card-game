@@ -1,4 +1,5 @@
-const throwEasing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const throwEasing = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const dealEasing = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 export function cardPose(element, rotatedBy = element) {
   const rect = element.getBoundingClientRect();
@@ -19,7 +20,7 @@ function transformAt(frame, size, scale = 1) {
     rotate(${frame.angle}deg) scale(${frame.width / size.width * scale}, ${frame.height / size.height * scale})`;
 }
 
-function flightFrames({ from, to, index, opacity = 1 }, kind) {
+function flightFrames({ from, to, index, fullWidth, opacity = 1 }, kind) {
   const start = transformAt(from, to);
   const end = transformAt(to, to);
   if (kind === 'sweep') {
@@ -33,32 +34,34 @@ function flightFrames({ from, to, index, opacity = 1 }, kind) {
     ];
   }
   const direction = from.angle ? -Math.sign(from.angle) : index % 2 ? -1 : 1;
-  const lift = Math.min(48, Math.hypot(to.x - from.x, to.y - from.y) * 0.16);
+  const lift = Math.max(36, Math.min(90, Math.hypot(to.x - from.x, to.y - from.y) * 0.27));
   const arc = {
-    ...to, x: from.x * 0.28 + to.x * 0.72, y: from.y * 0.28 + to.y * 0.72 - lift,
-    width: from.width * 0.28 + to.width * 0.72, height: from.height * 0.28 + to.height * 0.72,
-    angle: to.angle + direction * 12,
+    x: from.x + (to.x - from.x) * 0.68,
+    y: from.y + (to.y - from.y) * 0.68 - lift,
+    width: fullWidth, height: fullWidth * 1.4,
+    angle: direction * 10,
   };
   return [
     { transform: start },
-    { offset: 0.72, transform: transformAt(arc, to, 1.05) },
-    { offset: 0.89, transform: transformAt(to, to, 1.035) },
+    { offset: 0.64, transform: transformAt(arc, to, 1.12) },
+    { offset: 0.88, transform: transformAt({ ...arc, x: to.x, y: to.y - lift * 0.23, angle: -direction * 10 }, to) },
     { transform: end },
   ];
 }
 
 export function createCardAnimator() {
-  const overlay = document.createElement('div');
-  overlay.className = 'card-animation-overlay';
+  const overlay = document.getElementById('card-animation-overlay') ?? document.createElement('div');
+  overlay.id = 'card-animation-overlay';
   overlay.setAttribute('aria-hidden', 'true');
-  document.body.append(overlay);
+  if (overlay.parentElement !== document.body) document.body.append(overlay);
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let enabled = true;
   let finishActive;
+  let activeKind;
 
-  function canAnimate() {
-    return enabled && !reducedMotion.matches && typeof overlay.animate === 'function';
+  function canAnimate(kind = 'throw') {
+    return enabled && (kind === 'throw' || !reducedMotion.matches) && typeof overlay.animate === 'function';
   }
 
   function skip() {
@@ -67,25 +70,31 @@ export function createCardAnimator() {
     return true;
   }
 
-  reducedMotion.addEventListener('change', skip);
+  reducedMotion.addEventListener('change', () => {
+    if (activeKind && activeKind !== 'throw' && reducedMotion.matches) skip();
+  });
 
-  function play(flights, { kind, duration, stagger = 0, hide, signal, onLand }) {
-    if (signal.aborted || !canAnimate() || !flights.length) return Promise.resolve();
+  function play(flights, { kind, duration, stagger = 0, hide, signal, onFirstLand }) {
+    if (signal.aborted || !canAnimate(kind) || !flights.length) return Promise.resolve();
     skip();
     return new Promise((resolve) => {
       const animations = [];
+      const flyers = [];
       let timer;
+      let landed = false;
       function finish() {
         if (finishActive !== finish) return;
         finishActive = undefined;
+        activeKind = undefined;
         clearTimeout(timer);
         signal.removeEventListener('abort', finish);
         for (const animation of animations) animation.cancel();
-        overlay.replaceChildren();
+        for (const flyer of flyers) flyer.remove();
         for (const element of hide) element.classList.remove('card-animation-hidden');
         resolve();
       }
       finishActive = finish;
+      activeKind = kind;
       signal.addEventListener('abort', finish, { once: true });
       try {
         for (const element of hide) element.classList.add('card-animation-hidden');
@@ -97,24 +106,28 @@ export function createCardAnimator() {
           deck.style.height = `${from.height}px`;
           deck.style.transform = transformAt(from, from);
           deck.append(card.cloneNode(true));
+          flyers.push(deck);
           overlay.append(deck);
         }
         const completed = flights.map((flight, index) => {
           const flyer = document.createElement('div');
-          flyer.className = 'card-animation-flyer';
+          flyer.className = `card-animation-flyer card-animation-flyer--${kind}`;
           flyer.style.width = `${flight.to.width}px`;
           flyer.style.height = `${flight.to.height}px`;
           if (kind === 'deal') flyer.style.opacity = '0';
           flyer.append(flight.card.cloneNode(true));
+          flyers.push(flyer);
           overlay.append(flyer);
           const animation = flyer.animate(flightFrames({ ...flight, index }, kind), {
             duration, delay: index * stagger,
-            easing: kind === 'sweep' ? 'ease-in' : throwEasing,
+            easing: kind === 'throw' ? throwEasing : kind === 'sweep' ? 'ease-in' : dealEasing,
             fill: kind === 'deal' ? 'forwards' : 'both',
           });
           animations.push(animation);
           return animation.finished.then(() => {
-            if (finishActive === finish) onLand?.();
+            if (finishActive !== finish || landed) return;
+            landed = true;
+            onFirstLand?.();
           }, () => flyer.remove());
         });
         timer = setTimeout(finish, duration + (flights.length - 1) * stagger + 90);
@@ -127,13 +140,13 @@ export function createCardAnimator() {
 
   return {
     canAnimate,
-    skip,
+    skipDeal() { return activeKind === 'deal' && skip(); },
     setEnabled(value) {
       enabled = value;
       if (!enabled) skip();
     },
-    throwCards(flights, hide, signal, onLand) {
-      return play(flights, { kind: 'throw', duration: 340, stagger: 45, hide, signal, onLand });
+    throwCards(flights, hide, signal, duration, onFirstLand) {
+      return play(flights, { kind: 'throw', duration, stagger: 55, hide, signal, onFirstLand });
     },
     deal(flights, hide, signal) {
       const stagger = Math.min(24, 330 / Math.max(1, flights.length - 1));

@@ -355,11 +355,12 @@ button.binh-card[aria-pressed='true'] { outline: 2px solid var(--gold); transfor
 
 
 /* Full-screen table */
-.card-animation-overlay {
+#card-animation-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 9999;
   pointer-events: none;
+  overflow: hidden;
 }
 .card-animation-flyer { position: absolute; top: 0; left: 0; }
 .card-animation-flyer .card-svg {
@@ -367,6 +368,7 @@ button.binh-card[aria-pressed='true'] { outline: 2px solid var(--gold); transfor
   height: 100%;
   filter: drop-shadow(0 .22rem .22rem #061e18a8);
 }
+.card-animation-flyer--throw .card-svg { filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45)); }
 .card-animation-deck {
   border-radius: .32rem;
   box-shadow: 2px 2px #b9ac89, 4px 4px #173e33, 6px 6px #b9ac89;
@@ -595,10 +597,17 @@ body.at-table .site-header { display: none; }
 .turn-indicator.is-round-break { border-color: #f4d28a; background: #312b1d; color: #ffdf9c; }
 .center-board, .binh-board { width: 100%; min-height: 0; }
 .center-board, .binh-content { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.center-board { --table-card-width: clamp(1.65rem, min(9cqw, 9dvh), 5rem); }
+.center-board::before {
+  content: '';
+  position: absolute;
+  width: var(--table-card-width);
+  visibility: hidden;
+  pointer-events: none;
+}
 .center-board:has(.tan-table:not([hidden])), .center-board:has(.phom-table:not([hidden])) { padding: .25rem; }
 .pile-empty { margin: .25rem .25rem 0; color: #e0eedc; font-size: clamp(.72rem, 1.1vw, .9rem); }
 .table-pile {
-  --table-card-width: clamp(1.65rem, min(9cqw, 9dvh), 5rem);
   position: relative;
   display: grid;
   justify-items: center;
@@ -821,7 +830,7 @@ button.hand-card.is-selected:is(:hover, :focus-visible) { --card-lift: 24px; z-i
   .table-seat { width: clamp(4.6rem, 14vw, 6.8rem); }
   .table-center, .table-seats:not(:has(.seat--left)) + .table-center { inset: 39% 19% 35%; }
   .felt[data-layout='mau-binh'] .table-center { bottom: 12%; }
-  .table-pile { --table-card-width: clamp(1.38rem, 8dvh, 3.5rem); }
+  .center-board { --table-card-width: clamp(1.38rem, 8dvh, 3.5rem); }
   .turn-indicator { padding-block: .17rem; }
   .player-hand { --card-width: clamp(2rem, 10dvh, 4.5rem); padding-block: .48rem .3rem; }
 }

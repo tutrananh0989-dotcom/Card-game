@@ -1,5 +1,6 @@
 import { compareCards, describeCombo, suitOrder } from '../core/climbing-helpers.js';
 import { getCardLabel, getRankValue } from '../core/deck.js';
+import { findOptimalPhoms } from '../games/phom/engine.js';
 import { cardPose, createCardAnimator } from './card-animator.js';
 import { renderCard } from './card-renderer.js';
 import { createTanTable } from './tan-table.js';
@@ -19,6 +20,20 @@ const climbingGames = new Set(['tien-len-mn', 'tien-len-mb', 'sam-loc']);
 const cardBack = renderCard(null, { faceDown: true, decorative: true });
 const numbers = new Intl.NumberFormat('vi-VN');
 const formatXu = (count) => `${numbers.format(count)} Xu`;
+const throwDurations = { 1400: 560, 950: 420, 450: 240 };
+
+function renderedCard(container, id) {
+  return container?.querySelector(`.card-svg[data-card-id="${CSS.escape(id)}"]`);
+}
+
+function cardAt(element, width, bottom = false) {
+  const { left, top, height, width: availableWidth } = element.getBoundingClientRect();
+  return {
+    x: left + availableWidth / 2,
+    y: top + (bottom ? height - width * 0.7 : height / 2),
+    width, height: width * 1.4, angle: 0,
+  };
+}
 
 function waitForTurn(milliseconds, signal) {
   return new Promise((resolve) => {
@@ -38,7 +53,7 @@ function waitForTurn(milliseconds, signal) {
 }
 
 function showCard(card, { flip = false, delay = 0, ...options } = {}) {
-  const face = renderCard(card, options);
+  const face = renderCard(options.faceDown ? null : card, options);
   if (!flip) return face;
   return `<span class="flipping-card" style="--flip-delay:${delay}ms">
     <span class="flip-front">${face}</span><span class="flip-back" aria-hidden="true">${cardBack}</span>
@@ -79,22 +94,25 @@ export function createTable(root, { onResult, onMove }) {
   let hintMoveId;
   let selectedTarget;
   let hintedTarget;
+  let warnedMissingPile = false;
   const selected = new Set();
   const actionButtons = new Map();
   const animator = createCardAnimator();
   const back = document.createElement('template');
   back.innerHTML = cardBack;
+  elements.playerSeat.dataset.seatIndex = '0';
   const mauBinhTable = createMauBinhTable(elements.mauBinh, {
     submit: submitMove,
     hint: () => game.getHint(state),
   });
   const tanTable = createTanTable(elements.tan, (targetId) => {
+    if (!isHumanTurn()) return;
     selectedTarget = targetId;
     renderSelection();
   });
 
   root.addEventListener('click', (event) => {
-    if (animator.skip() && elements.felt.contains(event.target)) event.stopPropagation();
+    if (animator.skipDeal() && elements.felt.contains(event.target)) event.stopPropagation();
   }, true);
 
   function playerBalance(index) {
@@ -114,6 +132,7 @@ export function createTable(root, { onResult, onMove }) {
       const playerIndex = index + 1;
       const seat = document.createElement('li');
       seat.className = `table-seat seat--${seatPositions[opponents.length][index]}`;
+      seat.dataset.seatIndex = playerIndex;
       const active = !state.result && (phase === undefined || phase === 'thinking') && state.currentPlayerIndex === playerIndex;
       const thinking = active && phase === 'thinking';
       seat.classList.toggle('is-active', active);
@@ -268,6 +287,7 @@ export function createTable(root, { onResult, onMove }) {
     const tableCards = state.tableCards ?? [];
     const usesTanLayout = game.tableLayout === 'tan';
     const usesPhomLayout = game.tableLayout === 'phom';
+    elements.standardLayout.dataset.centerPile = '';
     elements.tan.hidden = !usesTanLayout;
     elements.phom.hidden = !usesPhomLayout;
     if (usesPhomLayout) renderPhomTable(elements.phom, state);
@@ -307,14 +327,14 @@ export function createTable(root, { onResult, onMove }) {
     const humanTurn = isHumanTurn();
     const nextName = state.players[state.currentPlayerIndex]?.name;
     const nextTurn = state.result ? 'Ván bài đã kết thúc' : state.currentPlayerIndex === 0 ? 'Lượt của bạn' : `Lượt của ${tableText(nextName)}`;
-    const inFlight = phase === 'playing' || phase === 'dealing';
-    elements.turn.textContent = phase === 'dealing' ? 'Đang chia bài…' : roundBreak ? `${roundBreak.label} — ${nextTurn}` :
-      phase === 'playing' ? 'Đang chuyển lượt…' : state.result ? tableText(state.result.message ?? 'Ván bài đã kết thúc.') :
+    const dealing = phase === 'dealing';
+    elements.turn.textContent = dealing ? 'Đang chia bài…' : roundBreak ? `${roundBreak.label} — ${nextTurn}` :
+      state.result ? tableText(state.result.message ?? 'Ván bài đã kết thúc.') :
         phase === 'settling' ? 'Đang chuyển lượt…' : nextTurn;
     elements.turn.classList.toggle('is-your-turn', humanTurn);
     elements.turn.classList.toggle('is-round-break', Boolean(roundBreak));
     elements.replay.hidden = !state.result || Boolean(roundBreak);
-    elements.replay.classList.toggle('card-animation-hidden', inFlight);
+    elements.replay.classList.toggle('card-animation-hidden', dealing);
     elements.standardLayout.hidden = arranging;
     elements.standardHand.hidden = arranging;
     elements.mauBinh.hidden = !arranging;
@@ -338,7 +358,7 @@ export function createTable(root, { onResult, onMove }) {
     }));
     elements.logEmpty.hidden = elements.log.childElementCount > 0;
 
-    if (state.result && !inFlight && !reportedResult) {
+    if (state.result && !dealing && !reportedResult) {
       reportedResult = true;
       onResult(game, state.result);
     }
@@ -412,7 +432,7 @@ export function createTable(root, { onResult, onMove }) {
   }
 
   function seatCards(index) {
-    return elements.seats.children[index - 1].querySelector('.seat-cards');
+    return root.querySelector(`[data-seat-index="${index}"] .seat-cards`);
   }
 
   function dealRound(signal, dealt) {
@@ -447,40 +467,95 @@ export function createTable(root, { onResult, onMove }) {
     return animator.deal(flights, hide, signal);
   }
 
-  function moveSources(move) {
-    const ids = move.cardIds ?? [];
-    if (!ids.length) return [];
-    const actor = state.currentPlayerIndex;
-    if (actor !== 0) {
-      const stack = seatCards(actor);
-      const top = stack.querySelector('.seat-fan .card-svg:last-child') ?? stack.querySelector('.card-svg') ?? stack;
-      const from = cardPose(top);
-      return ids.map(() => from);
+  function playedCards(move, player) {
+    if (game.id === 'phom' && move.id === 'eat') return [state.discards.at(-1).card];
+    if (game.id === 'phom' && move.id === 'lay') {
+      return findOptimalPhoms(player.hand, player.lockedCardIds).phoms.flat();
     }
-    const hand = new Map(Array.from(elements.hand.querySelectorAll('[data-card-id]'), (item) => [item.dataset.cardId, item]));
-    return ids.map((id) => {
-      const item = hand.get(id);
-      return item && cardPose(item.querySelector('.card-svg'), item);
-    });
+    if (game.id === 'tan' && move.id === 'swap') {
+      return player.hand.filter(({ rank, suit }) => rank === '2' && suit === state.trumpSuit);
+    }
+    return move.combo?.cards ?? (move.cardIds ?? []).map((id) => player.hand.find((card) => card.id === id));
   }
 
-  function moveDestinations(move) {
+  function pileLanding(board, move, count, fullWidth) {
     if (game.tableLayout === 'tan') {
-      const pairs = (roundBreak?.tanState ?? state).bout.pairs;
-      const slots = elements.tan.querySelector('.tan-pairs').children;
-      return move.cardIds.map((id) => {
-        const pair = pairs.findIndex(({ attack, defense }) => attack.id === id || defense?.id === id);
-        return slots[pair]?.children[move.targetId === undefined ? 0 : 1].querySelector('.card-svg');
-      });
+      if (move.id === 'swap') {
+        const trump = board.querySelector('.tan-trump-card .card-svg');
+        if (trump) return cardPose(trump);
+      }
+      if (move.targetId !== undefined) {
+        const attack = renderedCard(board, move.targetId);
+        const defense = attack?.closest('.tan-pair').querySelector('.tan-empty-card');
+        if (defense) return cardPose(defense);
+      }
     }
-    if (game.tableLayout === 'phom') {
-      if (move.recipient === undefined) return elements.phom.querySelectorAll('.pile-play:last-child .card-svg');
+    if (game.tableLayout === 'phom' && move.recipient !== undefined) {
       const seat = state.players.slice(0, move.recipient).filter(({ laid }) => laid).length;
-      const row = elements.phom.querySelector('.phom-revealed').children[seat].querySelectorAll('.phom-revealed-row')[move.slot];
-      const index = state.players[move.recipient].phoms[move.slot].findIndex(({ id }) => id === move.cardIds[0]);
-      return [row.querySelectorAll('.card-svg')[index]];
+      const recipient = board.querySelector('.phom-revealed')?.children[seat];
+      const row = recipient?.querySelectorAll('.phom-revealed-cards')[move.slot];
+      if (row) return cardAt(row, 28);
     }
-    return elements.pile.querySelectorAll('.pile-play:last-child .card-svg');
+    const topCard = board.querySelector('.pile-play:last-child .card-svg');
+    const top = topCard && cardPose(topCard);
+    const pileWidth = top?.width ?? (parseFloat(getComputedStyle(board, '::before').width) || fullWidth);
+    const width = Math.min(pileWidth, Math.max(27, (board.clientWidth - 24) / count));
+    const landing = cardAt(board, game.tableLayout === 'tan' ? Math.min(width, 38) : width);
+    if (top) landing.y = top.y;
+    return landing;
+  }
+
+  function planThrow(move) {
+    const actor = state.currentPlayerIndex;
+    const cards = playedCards(move, state.players[actor]);
+    if (!cards.length) return;
+    const center = root.querySelector('[data-center-pile]');
+    if (!center && !warnedMissingPile) {
+      console.warn('[CardAnimator] Thiếu vùng nhận bài [data-center-pile].');
+      warnedMissingPile = true;
+    }
+    const board = center ?? elements.standardLayout ?? elements.felt;
+    const eating = game.id === 'phom' && move.id === 'eat';
+    const hand = actor === 0 ? elements.hand : seatCards(actor);
+    const seat = root.querySelector(`[data-seat-index="${actor}"]`);
+    const shownCard = elements.hand.querySelector('.card-svg');
+    const handWidth = shownCard ? cardPose(shownCard).width : 64;
+    const fullWidth = Math.max(64, handWidth);
+    const badge = seat?.querySelector('.seat-count') ?? seat?.querySelector('.seat-avatar') ?? seat ?? elements.felt;
+    const fallback = actor === 0 ? cardAt(shownCard ? elements.hand : elements.playerSeat, handWidth, Boolean(shownCard)) :
+      cardAt(badge, Math.min(32, badge.getBoundingClientRect().width || 28));
+    const landing = eating ? fallback : pileLanding(board, move, cards.length, fullWidth);
+    const discard = board.querySelector('.phom-discards');
+    const fan = hand?.querySelectorAll('.seat-fan .card-svg');
+    const hide = new Set();
+    const faceDown = game.id === 'catte' && move.id.startsWith('fold:');
+    const template = document.createElement('template');
+    const flights = cards.map((card, index) => {
+      const source = renderedCard(eating ? discard : hand, card.id);
+      const holder = source?.closest('.hand-card');
+      const layer = source?.closest('.pile-play');
+      const from = source ? cardPose(source, holder ?? layer ?? source) :
+        eating ? cardAt(discard ?? board, Math.min(fullWidth, 52)) : fallback;
+      const departing = holder ?? source ?? fan?.[fan.length - 1 - index] ??
+        (!eating && actor === 0 ? elements.hand.children[orderedHand.findIndex(({ id }) => id === card.id)] : undefined);
+      if (departing) hide.add(departing);
+      const to = { ...landing, x: landing.x + (index - (cards.length - 1) / 2) * (landing.width + 3) };
+      template.innerHTML = renderCard(faceDown ? null : card, { decorative: true, faceDown });
+      return { card: template.content.firstElementChild, from, to, fullWidth };
+    });
+    return { flights, hide };
+  }
+
+  function dealtCards(previous, move) {
+    if (state.street > previous.street) {
+      return state.variant === 'holdem' ? state.tableCards.slice(previous.tableCards.length) :
+        state.players.flatMap(({ hand }, index) => hand.slice(previous.players[index].hand.length));
+    }
+    if (move.id === 'draw' && (game.id === 'xi-dach' || game.id === 'phom')) {
+      const actor = previous.currentPlayerIndex;
+      return state.players[actor].hand.slice(previous.players[actor].hand.length);
+    }
+    return [];
   }
 
   async function makeMove(move, isBot, signal) {
@@ -488,14 +563,25 @@ export function createTable(root, { onResult, onMove }) {
     const offered = game.getValidMoves(previous).find(({ id }) => id === move?.id);
     if (!offered) throw new Error('Không tìm được nước đi hợp lệ.');
     const caption = moveCaption(offered);
-    const sources = animator.canAnimate() ? moveSources(offered) : [];
+    const plan = animator.canAnimate() ? planThrow(offered) : undefined;
+    let sounded = false;
+    if (plan) {
+      phase = 'playing';
+      validMoves = [];
+      for (const button of actionButtons.values()) button.disabled = true;
+      elements.hintButton.disabled = true;
+      elements.sortButton.disabled = true;
+      await animator.throwCards(plan.flights, plan.hide, signal, throwDurations[speed] ?? 420, () => {
+        sounded = true;
+        onMove?.(signal);
+      });
+      if (signal.aborted) return;
+    }
     state = game.applyMove(state, move);
     if (isBot) seatActions.set(previous.currentPlayerIndex, caption);
     roundBreak = recordPlay(previous, offered, caption);
-    const dealt = animator.canAnimate() && state.street > previous.street ?
-      state.variant === 'holdem' ? state.tableCards.slice(previous.tableCards.length) :
-        state.players.flatMap(({ hand }, index) => hand.slice(previous.players[index].hand.length)) : [];
-    phase = sources.some(Boolean) ? 'playing' : dealt.length ? 'dealing' : isBot || roundBreak ? 'settling' : undefined;
+    const dealt = animator.canAnimate('deal') ? dealtCards(previous, offered) : [];
+    phase = dealt.length ? 'dealing' : roundBreak || (isBot && !plan) ? 'settling' : undefined;
     selected.clear();
     hinted.clear();
     selectedTarget = undefined;
@@ -503,30 +589,8 @@ export function createTable(root, { onResult, onMove }) {
     hintedTarget = undefined;
     elements.hintText.textContent = '';
     render();
-    if (phase !== 'playing') {
-      onMove?.(signal);
-      if (phase === 'dealing') await finishDeal(signal, dealt);
-      return;
-    }
-    const destinations = moveDestinations(offered);
-    const hide = new Set();
-    const flights = sources.flatMap((from, index) => {
-      const card = destinations[index];
-      if (!from || !card) return [];
-      hide.add(card);
-      const caption = card.closest('.pile-play')?.querySelector('.pile-nameplate');
-      if (caption) hide.add(caption);
-      return [{ card, from, to: cardPose(card) }];
-    });
-    let landed = false;
-    await animator.throwCards(flights, hide, signal, () => {
-      landed = true;
-      onMove?.(signal);
-    });
-    if (signal.aborted) return;
-    if (!landed) onMove?.(signal);
-    phase = roundBreak ? 'settling' : undefined;
-    if (state.result || roundBreak || state.currentPlayerIndex === 0) render();
+    if (!sounded) onMove?.(signal);
+    if (phase === 'dealing') await finishDeal(signal, dealt);
   }
 
   function sweepRound(signal) {
@@ -563,13 +627,13 @@ export function createTable(root, { onResult, onMove }) {
         if (phase === 'settling') {
           if (!await waitForTurn(roundBreak ? 550 : 350, signal) || signal.aborted) return;
           if (roundBreak) {
-            if (animator.canAnimate()) await sweepRound(signal);
+            if (animator.canAnimate('sweep')) await sweepRound(signal);
             if (signal.aborted) return;
             const { dealt } = roundBreak;
             roundBreak = undefined;
             tableHistory = [];
             seatActions.clear();
-            if (dealt?.length && animator.canAnimate()) {
+            if (dealt?.length && animator.canAnimate('deal')) {
               phase = 'dealing';
               render();
               await finishDeal(signal, dealt);
@@ -662,7 +726,7 @@ export function createTable(root, { onResult, onMove }) {
       if (!Object.hasOwn(seatPositions, state.players.length - 1)) {
         throw new RangeError('Bàn cần từ 2 đến 6 người chơi.');
       }
-      if (animator.canAnimate()) {
+      if (animator.canAnimate('deal')) {
         phase = 'dealing';
         render();
         void runTurns(match.signal);

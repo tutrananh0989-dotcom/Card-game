@@ -81,7 +81,7 @@
           <ul class="table-seats" aria-label="Ghế của các đối thủ" data-table="seats"></ul>
           <div class="table-center">
             <p class="turn-indicator" data-table="turn" role="status"></p>
-            <div class="center-board" data-table="standardLayout">
+            <div class="center-board" data-table="standardLayout" data-center-pile>
               <div class="table-pile" data-table="pile" aria-label="Các lá bài trên bàn"></div>
               <div class="tan-table" data-table="tan" hidden></div>
               <div class="phom-table" data-table="phom" hidden></div>
@@ -113,7 +113,7 @@
               <div class="player-hand" data-table="hand" role="group" aria-label="Các lá bài trên tay"></div>
               <p class="hand-empty" data-table="handEmpty" hidden>Bạn đã hết bài.</p>
             </div>
-            <div class="player-seat" data-table="playerSeat">
+            <div class="player-seat" data-table="playerSeat" data-seat-index="0">
               <span class="player-avatar" aria-hidden="true">♠</span>
               <strong data-table="playerRole">Bạn</strong>
               <span class="player-balance" data-table="playerBalance"></span>
@@ -187,5 +187,6 @@
         <button class="button button--gold button--small" type="button" hidden>Chơi ngay</button>
       </li>
     </template>
+    <div id="card-animation-overlay" aria-hidden="true"></div>
   </body>
 </html>

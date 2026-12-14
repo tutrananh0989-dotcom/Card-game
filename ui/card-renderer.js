@@ -1,4 +1,4 @@
-import { getCardLabel, RANKS, SUITS } from '../core/deck.js';
+import { getCardId, getCardLabel, RANKS, SUITS } from '../core/deck.js';
 
 const suitPaths = {
   spades: 'M12 1C9 5 1 10 1 15a5 5 0 0 0 9 3c-.2 2-1 3.5-2.5 5h9c-1.5-1.5-2.3-3-2.5-5a5 5 0 0 0 9-3C23 10 15 5 12 1Z',
@@ -57,16 +57,18 @@ const back = `<rect x="7" y="7" width="86" height="126" rx="8" fill="#174c42"/>
   <g fill="#dfc585">${pip('spades', 50, 70, 22)}</g>`;
 
 export function renderCard(card, { faceDown = false, selected = false, disabled = false, hint = false, decorative = false } = {}) {
-  if (!faceDown && (!RANKS.includes(card?.rank) || !Object.hasOwn(SUITS, card.suit))) {
+  const identified = RANKS.includes(card?.rank) && Object.hasOwn(SUITS, card.suit);
+  if (!faceDown && !identified) {
     throw new TypeError('Lá bài không hợp lệ.');
   }
 
   const label = faceDown ? 'Lá bài úp' : getCardLabel(card);
+  const code = identified ? getCardId(card.rank, card.suit) : 'face-down';
   const accessibility = decorative ? 'aria-hidden="true"' : `role="img" aria-label="${label}"`;
   const border = selected || hint ? '#ffd16e' : '#c7bd9f';
   const glow = hint ? 'style="filter:drop-shadow(0 0 5px #ffc65b)"' : '';
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="card-svg" viewBox="0 0 100 140" ${accessibility} focusable="false" opacity="${disabled ? 0.56 : 1}" ${glow}>
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="card-svg" data-card-id="${code}" viewBox="0 0 100 140" ${accessibility} focusable="false" opacity="${disabled ? 0.56 : 1}" ${glow}>
     <rect x="2" y="2" width="96" height="136" rx="9" fill="#fff9ea" stroke="${border}" stroke-width="${selected || hint ? 4 : 1.5}"/>
     ${faceDown ? back : front(card)}
   </svg>`;
