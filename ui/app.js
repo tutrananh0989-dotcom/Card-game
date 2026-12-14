@@ -34,17 +34,18 @@ const tutorialStatus = byId('trang-thai-huong-dan');
 const tutorialContent = byId('noi-dung-huong-dan');
 const tableDrawer = byId('ngan-ban');
 const soundButton = byId('am-thanh');
+const effectsButton = byId('tat-hieu-ung');
 let activeGame;
 let lobbyFocus;
 let tutorialRequest;
 let audio;
 
-async function playCardSound() {
+async function playCardSound(signal) {
   if (soundButton.getAttribute('aria-pressed') !== 'true') return;
   try {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') await audio.resume();
-    if (soundButton.getAttribute('aria-pressed') !== 'true' || tableScreen.hidden) return;
+    if (signal?.aborted || soundButton.getAttribute('aria-pressed') !== 'true' || tableScreen.hidden) return;
     const tap = audio.createOscillator();
     const volume = audio.createGain();
     const now = audio.currentTime;
@@ -226,6 +227,11 @@ soundButton.addEventListener('click', () => {
   const enabled = soundButton.getAttribute('aria-pressed') === 'true';
   soundButton.setAttribute('aria-pressed', String(!enabled));
   if (!enabled) playCardSound();
+});
+effectsButton.addEventListener('click', () => {
+  const enabled = effectsButton.getAttribute('aria-pressed') === 'true';
+  effectsButton.setAttribute('aria-pressed', String(!enabled));
+  table.setEffectsEnabled(enabled);
 });
 byId('van-moi').addEventListener('click', () => {
   tableDrawer.close();

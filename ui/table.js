@@ -1,5 +1,6 @@
 import { compareCards, describeCombo, suitOrder } from '../core/climbing-helpers.js';
 import { getCardLabel, getRankValue } from '../core/deck.js';
+import { cardPose, createCardAnimator } from './card-animator.js';
 import { renderCard } from './card-renderer.js';
 import { createTanTable } from './tan-table.js';
 import { createMauBinhTable } from './mau-binh-table.js';
@@ -80,6 +81,9 @@ export function createTable(root, { onResult, onMove }) {
   let hintedTarget;
   const selected = new Set();
   const actionButtons = new Map();
+  const animator = createCardAnimator();
+  const back = document.createElement('template');
+  back.innerHTML = cardBack;
   const mauBinhTable = createMauBinhTable(elements.mauBinh, {
     submit: submitMove,
     hint: () => game.getHint(state),
@@ -88,6 +92,10 @@ export function createTable(root, { onResult, onMove }) {
     selectedTarget = targetId;
     renderSelection();
   });
+
+  root.addEventListener('click', (event) => {
+    if (animator.skip() && elements.felt.contains(event.target)) event.stopPropagation();
+  }, true);
 
   function playerBalance(index) {
     const stack = state.betting?.players[index]?.stack;
@@ -106,7 +114,7 @@ export function createTable(root, { onResult, onMove }) {
       const playerIndex = index + 1;
       const seat = document.createElement('li');
       seat.className = `table-seat seat--${seatPositions[opponents.length][index]}`;
-      const active = !state.result && !roundBreak && phase !== 'settling' && state.currentPlayerIndex === playerIndex;
+      const active = !state.result && (phase === undefined || phase === 'thinking') && state.currentPlayerIndex === playerIndex;
       const thinking = active && phase === 'thinking';
       seat.classList.toggle('is-active', active);
       if (active) seat.setAttribute('aria-current', 'true');
@@ -271,6 +279,8 @@ export function createTable(root, { onResult, onMove }) {
 
     if (tableHistory.length) {
       elements.pile.replaceChildren(...renderPileHistory(tableHistory));
+    } else if (game.id === 'catte') {
+      elements.pile.replaceChildren();
     } else if (state.variant === 'holdem') {
       const community = document.createElement('div');
       community.className = 'community-cards';
@@ -297,11 +307,14 @@ export function createTable(root, { onResult, onMove }) {
     const humanTurn = isHumanTurn();
     const nextName = state.players[state.currentPlayerIndex]?.name;
     const nextTurn = state.result ? 'Ván bài đã kết thúc' : state.currentPlayerIndex === 0 ? 'Lượt của bạn' : `Lượt của ${tableText(nextName)}`;
-    elements.turn.textContent = roundBreak ? `${roundBreak.label} — ${nextTurn}` :
-      state.result ? tableText(state.result.message ?? 'Ván bài đã kết thúc.') : phase === 'settling' ? 'Đang chuyển lượt…' : nextTurn;
+    const inFlight = phase === 'playing' || phase === 'dealing';
+    elements.turn.textContent = phase === 'dealing' ? 'Đang chia bài…' : roundBreak ? `${roundBreak.label} — ${nextTurn}` :
+      phase === 'playing' ? 'Đang chuyển lượt…' : state.result ? tableText(state.result.message ?? 'Ván bài đã kết thúc.') :
+        phase === 'settling' ? 'Đang chuyển lượt…' : nextTurn;
     elements.turn.classList.toggle('is-your-turn', humanTurn);
     elements.turn.classList.toggle('is-round-break', Boolean(roundBreak));
     elements.replay.hidden = !state.result || Boolean(roundBreak);
+    elements.replay.classList.toggle('card-animation-hidden', inFlight);
     elements.standardLayout.hidden = arranging;
     elements.standardHand.hidden = arranging;
     elements.mauBinh.hidden = !arranging;
@@ -325,7 +338,7 @@ export function createTable(root, { onResult, onMove }) {
     }));
     elements.logEmpty.hidden = elements.log.childElementCount > 0;
 
-    if (state.result && !reportedResult) {
+    if (state.result && !inFlight && !reportedResult) {
       reportedResult = true;
       onResult(game, state.result);
     }
@@ -339,6 +352,7 @@ export function createTable(root, { onResult, onMove }) {
     elements.turn.textContent = 'Có lỗi khi chạy ván bài. Hãy thử mở ván mới.';
     elements.turn.classList.remove('is-your-turn', 'is-round-break');
     elements.replay.hidden = false;
+    elements.replay.classList.remove('card-animation-hidden');
     elements.seats.replaceChildren();
     elements.pile.replaceChildren();
     elements.tan.hidden = true;
@@ -379,7 +393,10 @@ export function createTable(root, { onResult, onMove }) {
       return { label: 'Vòng mới' };
     }
     if (game.id === 'catte' && state.history.length > previous.history.length) {
-      return { label: state.result ? 'Hết vòng so bài' : 'Vòng mới', note: previous.tableNote };
+      return {
+        label: state.result ? 'Hết vòng so bài' : 'Vòng mới', note: previous.tableNote,
+        collector: state.history.at(-1).winnerIndex,
+      };
     }
     if (previous.bout?.pairs.length && (!state.bout || state.boutNumber !== previous.boutNumber)) {
       const defense = previous.players[actor].hand.find(({ id }) => id === move.cardIds?.[0]);
@@ -387,40 +404,177 @@ export function createTable(root, { onResult, onMove }) {
       return {
         label: state.result ? 'Hết lượt tấn' : 'Lượt tấn mới',
         tanState: { ...previous, bout: { ...previous.bout, pairs } },
+        collector: previous.bout.defender,
+        dealt: previous.deck.slice(0, previous.deck.length - state.deck.length),
       };
     }
     return undefined;
   }
 
-  function makeMove(move, isBot) {
+  function seatCards(index) {
+    return elements.seats.children[index - 1].querySelector('.seat-cards');
+  }
+
+  function dealRound(signal, dealt) {
+    const arranging = game.tableLayout === 'mau-binh';
+    const humanCards = arranging ? elements.mauBinh.querySelectorAll('.binh-card') : elements.hand.children;
+    const ids = dealt && new Set(dealt.map(({ id }) => id));
+    const hands = [
+      Array.from(humanCards, (item) => ({ card: item.querySelector('.card-svg'), holder: item }))
+        .filter((_, index) => !ids || ids.has(orderedHand[index]?.id)),
+      ...state.players.slice(1).map((player, index) => {
+        const visible = Array.from(seatCards(index + 1).querySelectorAll('.card-svg'));
+        const count = ids ? player.hand.filter(({ id }) => ids.has(id)).length : visible.length;
+        return visible.slice(Math.max(0, visible.length - count)).map((card) => ({ card, holder: card }));
+      }),
+    ];
+    if (ids && state.variant === 'holdem') {
+      const community = elements.pile.querySelectorAll('.community-cards .card-svg');
+      hands.push(Array.from(community, (card) => ({ card, holder: card })).filter((_, index) => ids.has(state.tableCards[index].id)));
+    }
+    const felt = elements.felt.getBoundingClientRect();
+    const from = { x: felt.left + felt.width * 0.5, y: felt.top + felt.height * 0.44, width: 37, height: 52, angle: -8 };
+    const flights = [];
+    const hide = [];
+    for (let index = 0; index < Math.max(...hands.map(({ length }) => length)); index += 1) {
+      for (const hand of hands) {
+        const target = hand[index];
+        if (!target) continue;
+        hide.push(target.holder);
+        flights.push({ card: back.content.firstElementChild, from, to: cardPose(target.card, target.holder) });
+      }
+    }
+    return animator.deal(flights, hide, signal);
+  }
+
+  function moveSources(move) {
+    const ids = move.cardIds ?? [];
+    if (!ids.length) return [];
+    const actor = state.currentPlayerIndex;
+    if (actor !== 0) {
+      const stack = seatCards(actor);
+      const top = stack.querySelector('.seat-fan .card-svg:last-child') ?? stack.querySelector('.card-svg') ?? stack;
+      const from = cardPose(top);
+      return ids.map(() => from);
+    }
+    const hand = new Map(Array.from(elements.hand.querySelectorAll('[data-card-id]'), (item) => [item.dataset.cardId, item]));
+    return ids.map((id) => {
+      const item = hand.get(id);
+      return item && cardPose(item.querySelector('.card-svg'), item);
+    });
+  }
+
+  function moveDestinations(move) {
+    if (game.tableLayout === 'tan') {
+      const pairs = (roundBreak?.tanState ?? state).bout.pairs;
+      const slots = elements.tan.querySelector('.tan-pairs').children;
+      return move.cardIds.map((id) => {
+        const pair = pairs.findIndex(({ attack, defense }) => attack.id === id || defense?.id === id);
+        return slots[pair]?.children[move.targetId === undefined ? 0 : 1].querySelector('.card-svg');
+      });
+    }
+    if (game.tableLayout === 'phom') {
+      if (move.recipient === undefined) return elements.phom.querySelectorAll('.pile-play:last-child .card-svg');
+      const seat = state.players.slice(0, move.recipient).filter(({ laid }) => laid).length;
+      const row = elements.phom.querySelector('.phom-revealed').children[seat].querySelectorAll('.phom-revealed-row')[move.slot];
+      const index = state.players[move.recipient].phoms[move.slot].findIndex(({ id }) => id === move.cardIds[0]);
+      return [row.querySelectorAll('.card-svg')[index]];
+    }
+    return elements.pile.querySelectorAll('.pile-play:last-child .card-svg');
+  }
+
+  async function makeMove(move, isBot, signal) {
     const previous = state;
     const offered = game.getValidMoves(previous).find(({ id }) => id === move?.id);
     if (!offered) throw new Error('Không tìm được nước đi hợp lệ.');
     const caption = moveCaption(offered);
+    const sources = animator.canAnimate() ? moveSources(offered) : [];
     state = game.applyMove(state, move);
     if (isBot) seatActions.set(previous.currentPlayerIndex, caption);
     roundBreak = recordPlay(previous, offered, caption);
-    phase = isBot || roundBreak ? 'settling' : undefined;
+    const dealt = animator.canAnimate() && state.street > previous.street ?
+      state.variant === 'holdem' ? state.tableCards.slice(previous.tableCards.length) :
+        state.players.flatMap(({ hand }, index) => hand.slice(previous.players[index].hand.length)) : [];
+    phase = sources.some(Boolean) ? 'playing' : dealt.length ? 'dealing' : isBot || roundBreak ? 'settling' : undefined;
     selected.clear();
     hinted.clear();
     selectedTarget = undefined;
     hintMoveId = undefined;
     hintedTarget = undefined;
     elements.hintText.textContent = '';
-    onMove?.();
     render();
+    if (phase !== 'playing') {
+      onMove?.(signal);
+      if (phase === 'dealing') await finishDeal(signal, dealt);
+      return;
+    }
+    const destinations = moveDestinations(offered);
+    const hide = new Set();
+    const flights = sources.flatMap((from, index) => {
+      const card = destinations[index];
+      if (!from || !card) return [];
+      hide.add(card);
+      const caption = card.closest('.pile-play')?.querySelector('.pile-nameplate');
+      if (caption) hide.add(caption);
+      return [{ card, from, to: cardPose(card) }];
+    });
+    let landed = false;
+    await animator.throwCards(flights, hide, signal, () => {
+      landed = true;
+      onMove?.(signal);
+    });
+    if (signal.aborted) return;
+    if (!landed) onMove?.(signal);
+    phase = roundBreak ? 'settling' : undefined;
+    if (state.result || roundBreak || state.currentPlayerIndex === 0) render();
+  }
+
+  function sweepRound(signal) {
+    const tan = game.tableLayout === 'tan';
+    const stack = tan ? elements.tan.querySelectorAll('.tan-pair') : elements.pile.querySelectorAll('.pile-play');
+    const felt = elements.felt.getBoundingClientRect();
+    const { collector } = roundBreak;
+    const target = collector === undefined ? { x: felt.right - felt.width * 0.08, y: felt.top + felt.height * 0.54 } :
+      cardPose(collector === 0 ? elements.playerSeat : seatCards(collector));
+    const flights = Array.from(stack).flatMap((layer) =>
+      Array.from(layer.querySelectorAll('.card-svg'), (card) => {
+        const from = cardPose(card, layer);
+        const to = { ...from, x: target.x + (from.x - felt.left - felt.width / 2) * 0.14,
+          y: target.y + (from.y - felt.top - felt.height / 2) * 0.14,
+          width: from.width * 0.62, height: from.height * 0.62, angle: from.angle + 12 };
+        return { card, from, to, opacity: Number(getComputedStyle(layer).opacity) };
+      }),
+    );
+    return animator.sweep(flights, stack, signal);
+  }
+
+  async function finishDeal(signal, dealt) {
+    await dealRound(signal, dealt);
+    if (signal.aborted) return;
+    phase = undefined;
+    if (state.result || state.currentPlayerIndex === 0) render();
   }
 
   async function runTurns(signal, humanMove) {
     try {
-      if (humanMove) makeMove(humanMove, false);
+      if (phase === 'dealing') await finishDeal(signal);
+      if (humanMove) await makeMove(humanMove, false, signal);
       while (!signal.aborted) {
         if (phase === 'settling') {
-          if (!await waitForTurn(roundBreak ? 850 : 350, signal) || signal.aborted) return;
+          if (!await waitForTurn(roundBreak ? 550 : 350, signal) || signal.aborted) return;
           if (roundBreak) {
+            if (animator.canAnimate()) await sweepRound(signal);
+            if (signal.aborted) return;
+            const { dealt } = roundBreak;
             roundBreak = undefined;
             tableHistory = [];
             seatActions.clear();
+            if (dealt?.length && animator.canAnimate()) {
+              phase = 'dealing';
+              render();
+              await finishDeal(signal, dealt);
+              continue;
+            }
           }
           phase = undefined;
           if (state.result || state.currentPlayerIndex === 0) render();
@@ -429,7 +583,7 @@ export function createTable(root, { onResult, onMove }) {
         phase = 'thinking';
         render();
         if (!await waitForTurn(speed, signal) || signal.aborted) return;
-        makeMove(game.getBotMove(state), true);
+        await makeMove(game.getBotMove(state), true, signal);
       }
     } catch {
       if (!signal.aborted) showError();
@@ -508,7 +662,11 @@ export function createTable(root, { onResult, onMove }) {
       if (!Object.hasOwn(seatPositions, state.players.length - 1)) {
         throw new RangeError('Bàn cần từ 2 đến 6 người chơi.');
       }
-      if (state.result || state.currentPlayerIndex === 0) render();
+      if (animator.canAnimate()) {
+        phase = 'dealing';
+        render();
+        void runTurns(match.signal);
+      } else if (state.result || state.currentPlayerIndex === 0) render();
       else void runTurns(match.signal);
     } catch {
       showError();
@@ -519,5 +677,9 @@ export function createTable(root, { onResult, onMove }) {
     start,
     stop,
     setSpeed(milliseconds) { speed = milliseconds; },
+    setEffectsEnabled(enabled) {
+      root.classList.toggle('table-effects-disabled', !enabled);
+      animator.setEnabled(enabled);
+    },
   };
 }

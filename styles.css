@@ -355,6 +355,25 @@ button.binh-card[aria-pressed='true'] { outline: 2px solid var(--gold); transfor
 
 
 /* Full-screen table */
+.card-animation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+.card-animation-flyer { position: absolute; top: 0; left: 0; }
+.card-animation-flyer .card-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 .22rem .22rem #061e18a8);
+}
+.card-animation-deck {
+  border-radius: .32rem;
+  box-shadow: 2px 2px #b9ac89, 4px 4px #173e33, 6px 6px #b9ac89;
+}
+.card-animation-hidden { visibility: hidden; }
+.table-screen:has(.card-animation-hidden) .action-bar button:disabled { pointer-events: none; }
+
 body.at-table { overflow: hidden; }
 body.at-table .site-header { display: none; }
 
@@ -810,3 +829,7 @@ button.hand-card.is-selected:is(:hover, :focus-visible) { --card-lift: 24px; z-i
 @media (prefers-reduced-motion: reduce) {
   .seat-action.is-thinking, .table-drawer[open] { animation: none; }
 }
+
+.table-effects-disabled .hand-card { transition: none; }
+.table-effects-disabled :is(.flipping-card, .seat-action.is-thinking, .table-drawer[open]) { animation: none; }
+.table-effects-disabled .flip-back { display: none; }
