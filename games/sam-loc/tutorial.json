@@ -1,0 +1,7 @@
+{
+  "objective": "Đánh hết mười lá trước đối thủ. Bộ đánh cuối không được chứa Heo (lá 2).",
+  "dealing": "Bàn có 2–5 người và mặc định bốn người. Mỗi người nhận mười lá rồi lần lượt chọn “Báo Sâm” hoặc “Không báo”.",
+  "ranking": "Chỉ so hạng, không so chất. Chặn bằng bộ cùng loại và cùng số lá. Sảnh thấp A-2-3 và sảnh cao Q-K-A đều hợp lệ; K-A-2 không hợp lệ. Tứ quý chặt được một Heo lẻ.",
+  "specialRules": "Người báo Sâm mở bài và phải đánh hết bài mà không bị chặn, kể cả bộ cuối; nếu bị chặn phải đền 10 điểm mỗi đối thủ. Khi người kế tiếp báo 1, nếu có thể đánh lẻ thì bạn phải đánh lá lẻ cao nhất hợp lệ.",
+  "tips": "Bấm gợi ý trước khi báo Sâm. Hãy tìm đường đánh Heo trước, kể cả khi có thể dùng Heo trong sảnh thấp."
+}

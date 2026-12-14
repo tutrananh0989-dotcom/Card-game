@@ -42,6 +42,7 @@ const table = createTable(tableScreen, {
   onResult(game, result) {
     if (game === tablePreview) return;
     if (Number.isInteger(result.winnerIndex)) previousWinners.set(game.id, result.winnerIndex);
+    else if (result.winnerIndex === null) previousWinners.delete(game.id);
     stats.recordResult(game.id, result);
     updateBalance();
   },
@@ -62,6 +63,7 @@ function openTable(game, opener, defaults = {}) {
   lobbyFocus = opener;
   const counts = [game.playerCount].flat();
   seatSelect.replaceChildren(...counts.map((count) => new Option(`${count} ghế`, count)));
+  seatSelect.value = String(game.defaultPlayerCount ?? counts[0]);
   gameOptions.replaceChildren(...(game.tableOptions ?? []).map(({ key, label, initial, choices }) => {
     const field = document.createElement('label');
     field.className = 'seat-picker';

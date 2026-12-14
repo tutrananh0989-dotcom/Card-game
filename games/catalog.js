@@ -4,7 +4,7 @@ export const catalog = [
     suit: '♠',
     games: [
       { id: 'tien-len-mn', name: 'Tiến Lên Miền Nam' },
-      { id: 'tien-len-mien-bac', name: 'Tiến lên miền Bắc' },
+      { id: 'tien-len-mb', name: 'Tiến Lên Miền Bắc' },
       { id: 'sam-loc', name: 'Sâm lốc' },
     ],
   },

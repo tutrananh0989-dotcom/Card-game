@@ -1,33 +1,21 @@
-import { createDeck, getCardId, getCardLabel, RANKS, shuffleDeck } from '../../core/deck.js';
+import { createDeck, shuffleDeck } from '../../core/deck.js';
+import {
+  areDistinctCards, climbingRanks as ranks, combo, compareCards, consecutiveCombos, describeCombo,
+  matchingCombos, playMove, rankGroups, suitOrder,
+} from '../../core/climbing-helpers.js';
+
+export { compareCards, describeCombo } from '../../core/climbing-helpers.js';
 
 export const id = 'tien-len-mn';
 export const name = 'Tiến Lên Miền Nam';
 export const category = 'Đánh chặn & Xả bài';
 export const playerCount = 4;
 
-const ranks = [...RANKS.slice(1), '2'];
-const suitOrder = { spades: 0, clubs: 1, diamonds: 2, hearts: 3 };
 const threeOfSpades = '3-spades';
 const finishTypes = ['Sảnh rồng', '5 đôi thông', 'Tứ quý 2', '6 đôi'];
-const names = { pair: 'đôi', triple: 'sám cô', quad: 'tứ quý' };
-
-export function compareCards(first, second) {
-  return ranks.indexOf(first.rank) - ranks.indexOf(second.rank) || suitOrder[first.suit] - suitOrder[second.suit];
-}
-
-function rankGroups(cards) {
-  const groups = ranks.map(() => []);
-  for (const card of cards) groups[ranks.indexOf(card.rank)].push(card);
-  return groups;
-}
-
-function combo(kind, cards) {
-  return { kind, cards, top: cards.at(-1) };
-}
 
 export function detectCombo(cards) {
-  if (cards.length === 0 || !cards.every(({ rank, suit }) => ranks.includes(rank) && Object.hasOwn(suitOrder, suit))) return null;
-  if (new Set(cards.map(({ rank, suit }) => getCardId(rank, suit))).size !== cards.length) return null;
+  if (!areDistinctCards(cards)) return null;
   const sorted = [...cards].sort(compareCards);
   const groups = rankGroups(sorted).filter((group) => group.length > 0);
   if (groups.length === 1) return combo(['single', 'pair', 'triple', 'quad'][cards.length - 1], sorted);
@@ -38,36 +26,10 @@ export function detectCombo(cards) {
   return groups.every((group) => group.length === 2) ? combo('pairRun', sorted) : null;
 }
 
-function subsets(cards, count, start = 0) {
-  if (count === 0) return [[]];
-  const choices = [];
-  for (let index = start; index <= cards.length - count; index += 1) {
-    for (const rest of subsets(cards, count - 1, index + 1)) choices.push([cards[index], ...rest]);
-  }
-  return choices;
-}
-
-function consecutiveCombos(groups, width, kind, minimum = 3, maximum = Infinity) {
-  const choices = groups.slice(0, -1).map((group) => subsets(group, width));
-  const results = [];
-  for (let start = 0; start <= choices.length - minimum; start += 1) {
-    let sequences = [[]];
-    for (let end = start; end < choices.length && end - start < maximum && choices[end].length > 0; end += 1) {
-      sequences = sequences.flatMap((sequence) => choices[end].map((choice) => [...sequence, ...choice]));
-      if (end - start + 1 >= minimum) {
-        for (const sequence of sequences) results.push(combo(kind, sequence));
-      }
-    }
-  }
-  return results;
-}
-
 export function listCombos(hand) {
   const groups = rankGroups([...hand].sort(compareCards));
-  const matching = groups.flatMap((group) => ['single', 'pair', 'triple', 'quad'].flatMap((kind, index) =>
-    subsets(group, index + 1).map((cards) => combo(kind, cards)),
-  ));
-  return [...matching, ...consecutiveCombos(groups, 1, 'straight'), ...consecutiveCombos(groups, 2, 'pairRun')];
+  const ordinary = groups.slice(0, -1);
+  return [...matchingCombos(groups), ...consecutiveCombos(ordinary, 1, 'straight'), ...consecutiveCombos(ordinary, 2, 'pairRun')];
 }
 
 function pairsIn(play, count) {
@@ -91,13 +53,6 @@ export function canBeat(play, target, { afterPass = false } = {}) {
   if (!play || !target || (afterPass && !pairsIn(play, 4))) return false;
   return chops(play, target) || (play.kind === target.kind && play.cards.length === target.cards.length &&
     compareCards(play.top, target.top) > 0);
-}
-
-export function describeCombo(play) {
-  if (play.kind === 'single') return play.top.rank === '2' ? getCardLabel(play.top).replace(/^2 /, 'Heo ') : getCardLabel(play.top);
-  if (play.kind === 'pairRun') return `${play.cards.length / 2} đôi thông ${play.cards[0].rank}–${play.top.rank}`;
-  if (play.kind === 'straight') return `sảnh ${play.cards.map(({ rank }) => rank).join('-')}`;
-  return `${names[play.kind]} ${play.top.rank === '2' ? 'Heo' : play.top.rank}`;
 }
 
 export function detectInstantWin(hand) {
@@ -184,18 +139,14 @@ export function getValidMoves(state, playerIndex = state.currentPlayerIndex) {
   const afterPass = state.passed.includes(playerIndex);
   const valid = listCombos(hand).filter((play) => target ? canBeat(play, target, { afterPass }) :
     !state.requiresThreeOfSpades || play.cards.some(({ id }) => id === threeOfSpades));
-  const moves = valid.map((play) => {
-    const cardIds = play.cards.map(({ id }) => id);
-    const isChop = Boolean(target && (chops(play, target) || (afterPass && pairsIn(play, 4))));
-    return { id: `play:${cardIds.join(',')}`, label: isChop ? 'Chặt' : 'Đánh bài', cardIds, combo: play, isChop };
-  });
+  const moves = valid.map((play) => playMove(play, Boolean(target && (chops(play, target) || (afterPass && pairsIn(play, 4))))));
   if (target) moves.push({ id: 'pass', label: 'Bỏ lượt' });
   return moves;
 }
 
 function canReenter(hand, target) {
   if (!(isHeo(target, 'single') || isHeo(target, 'pair') || target.kind === 'quad' || pairsIn(target, 3) || pairsIn(target, 4))) return false;
-  return consecutiveCombos(rankGroups([...hand].sort(compareCards)), 2, 'pairRun', 4, 4)
+  return consecutiveCombos(rankGroups([...hand].sort(compareCards)).slice(0, -1), 2, 'pairRun', 4, 4)
     .some((play) => canBeat(play, target, { afterPass: true }));
 }
 
