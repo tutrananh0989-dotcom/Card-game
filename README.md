@@ -1,6 +1,9 @@
 # Sòng Bài Việt - Chơi Với Bot
 
-Trang tổng hợp các trò chơi bài Việt để chơi với bot ngay trên trình duyệt. Sảnh hiển thị 11 trò chơi dự kiến. Chọn **Xem bàn mẫu** để thử chọn bài, đánh bài, xem gợi ý và đọc hướng dẫn.
+Trang chơi bài Việt với bot ngay trên trình duyệt. Vào **Bài Cào 3 Cây** để chọn bộ 52 lá hoặc chế độ **Ba Cây miền Bắc 36 lá**. Vào **Xì Dách** để làm Nhà con hoặc tự cầm Nhà cái.
+
+- [Luật Bài Cào 3 Cây](games/bai-cao/RULES.md)
+- [Luật Xì Dách](games/xi-dach/RULES.md)
 
 ## Chạy trên máy
 
@@ -22,7 +25,7 @@ Cài Node.js kèm npm, rồi chạy lệnh sau từ thư mục gốc:
 npm test
 ```
 
-Lệnh này gọi `node --test` để chạy các bài kiểm thử bộ bài và tự tìm các tệp `test.js` của từng trò chơi.
+Lệnh này gọi `node --test` để kiểm thử bộ bài và chạy 200 ván mô phỏng không cần trình duyệt cho mỗi trò chơi, cùng các kiểm thử luật riêng.
 
 ## Thêm trò chơi
 
@@ -32,7 +35,7 @@ Bàn chơi gọi các hàm trong mô-đun như sau.
 
 | Giao diện | Dữ liệu bàn chơi sử dụng |
 | --- | --- |
-| `playerCount` | Một số hoặc mảng các số ghế được hỗ trợ, từ 4 đến 6. |
+| `playerCount` | Một số hoặc mảng các số ghế được hỗ trợ, từ 2 đến 6. |
 | `createInitialState({ playerCount, chips })` | Tạo `state` có `players` và `currentPlayerIndex` tính từ 0. Người dùng ở `players[0]`. Mỗi người có `name` và `hand` hoặc `cardCount`; người dùng luôn có `hand`. Dùng lá bài của `core/deck.js` cho các lá hiển thị. `tableCards` và `log` có thể bỏ qua; nếu có, chúng lần lượt là mảng lá bài ngửa và mảng câu tiếng Việt. |
 | `getValidMoves(state)` | Trả về mảng nước đi có `id` duy nhất trong lượt, `label` tiếng Việt và `cardIds` là mảng ID lá cần chọn. Có thể bỏ qua `cardIds` với nước đi như Bỏ lượt. Dùng chung `label` cho các nước chỉ khác tổ hợp bài để hiển thị một nút. |
 | `applyMove(state, move)` | Trả về trạng thái tiếp theo. Khi kết thúc, thêm `result` với `outcome` là `win`, `loss` hoặc `draw` theo kết quả của người dùng, `chipsDelta` là số Xu tăng hoặc giảm, và `message` tiếng Việt nếu cần. |
@@ -40,6 +43,8 @@ Bàn chơi gọi các hàm trong mô-đun như sau.
 | `getHint(state)` | Trả về `{ move, explanation }` với nước đi hợp lệ và một câu tiếng Việt giải thích lý do đề xuất, hoặc `null` khi chưa có gợi ý. |
 
 Tệp `tutorial.json` chứa năm chuỗi tiếng Việt: `objective` (Mục tiêu), `dealing` (Chia bài), `ranking` (Thứ tự mạnh yếu), `specialRules` (Luật đặc biệt), `tips` (Mẹo chơi).
+
+Mô-đun có thể xuất `tableOptions` để thêm lựa chọn cho ván mới. Mỗi mục có `key`, `label`, `initial` và `choices` (mảng `{ value, label }`). Giá trị được gửi vào `createInitialState` qua khóa `key`. Bàn hiển thị `roleLabel` của người chơi, `scoreLabel` của các tay bài được phép xem, và lật bài khi kết quả có `reveal: true`.
 
 Thống kê lưu số ván thắng, thua và số Xu trên trình duyệt đang dùng. Người chơi bắt đầu với 1.000 Xu. Bàn mẫu không tính kết quả.
 

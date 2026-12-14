@@ -25,6 +25,7 @@ const stats = createStatsTracker(storage);
 const numbers = new Intl.NumberFormat('vi-VN');
 const tableScreen = byId('ban-choi');
 const seatSelect = byId('so-ghe');
+const gameOptions = byId('tuy-chon-tro-choi');
 const tutorial = byId('huong-dan');
 const tutorialStatus = byId('trang-thai-huong-dan');
 const tutorialContent = byId('noi-dung-huong-dan');
@@ -45,14 +46,27 @@ const table = createTable(tableScreen, {
 });
 
 function startMatch() {
-  table.start(activeGame, { playerCount: Number(seatSelect.value), chips: stats.chips });
+  const options = Object.fromEntries(Array.from(gameOptions.querySelectorAll('select'), (select) =>
+    [select.name, select.value],
+  ));
+  table.start(activeGame, { ...options, playerCount: Number(seatSelect.value), chips: stats.chips });
 }
 
-function openTable(game, opener) {
+function openTable(game, opener, defaults = {}) {
   activeGame = game;
   lobbyFocus = opener;
   const counts = [game.playerCount].flat();
   seatSelect.replaceChildren(...counts.map((count) => new Option(`${count} ghế`, count)));
+  gameOptions.replaceChildren(...(game.tableOptions ?? []).map(({ key, label, initial, choices }) => {
+    const field = document.createElement('label');
+    field.className = 'seat-picker';
+    const select = document.createElement('select');
+    select.name = key;
+    select.replaceChildren(...choices.map(({ value, label: text }) => new Option(text, value)));
+    select.value = defaults[key] ?? initial;
+    field.append(label, select);
+    return field;
+  }));
   byId('chon-ghe').hidden = counts.length < 2;
   byId('ten-ban').textContent = game.name;
   byId('sanh').hidden = true;
@@ -78,16 +92,16 @@ function renderCatalog() {
     group.querySelector('h3').textContent = category.name;
     const list = group.querySelector('ul');
     for (const planned of category.games) {
-      const game = registeredGames.get(planned.id);
+      const game = registeredGames.get(planned.gameId ?? planned.id);
       const item = byId('mau-tro-choi').content.cloneNode(true);
-      const name = game?.name ?? planned.name;
+      const name = planned.gameId ? planned.name : game?.name ?? planned.name;
       item.querySelector('h4').textContent = name;
       if (game) {
         item.querySelector('.locked-badge').hidden = true;
         const button = item.querySelector('button');
         button.hidden = false;
         button.setAttribute('aria-label', `Chơi ${name}`);
-        button.addEventListener('click', () => openTable(game, button));
+        button.addEventListener('click', () => openTable(game, button, planned.options));
       }
       list.append(item);
     }
@@ -98,7 +112,7 @@ function renderCatalog() {
 
 function showStats() {
   byId('xu-thong-ke').textContent = `Số dư: ${numbers.format(stats.chips)} Xu`;
-  const rows = catalog.flatMap(({ games: plannedGames }) => plannedGames).map(({ id, name }) => {
+  const rows = catalog.flatMap(({ games: plannedGames }) => plannedGames).filter(({ gameId }) => !gameId).map(({ id, name }) => {
     const row = document.createElement('tr');
     const heading = document.createElement('th');
     heading.scope = 'row';
@@ -168,6 +182,7 @@ byId('mo-thong-ke').addEventListener('click', showStats);
 byId('mo-huong-dan').addEventListener('click', showTutorial);
 byId('van-moi').addEventListener('click', startMatch);
 seatSelect.addEventListener('change', startMatch);
+gameOptions.addEventListener('change', startMatch);
 tutorial.addEventListener('close', () => {
   if (!tutorial.open) tutorialRequest?.abort();
 });

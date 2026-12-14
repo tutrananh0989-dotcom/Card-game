@@ -52,6 +52,7 @@
               Số ghế
               <select id="so-ghe"></select>
             </label>
+            <div class="game-options" id="tuy-chon-tro-choi"></div>
             <button class="button button--outline" id="mo-huong-dan" type="button" aria-haspopup="dialog">Hướng dẫn luật chơi</button>
             <button class="button button--outline" id="van-moi" type="button">Ván mới</button>
           </div>
@@ -65,7 +66,7 @@
               <div class="table-pile" data-table="pile" aria-label="Các lá bài trên bàn"></div>
               <p class="pile-empty" data-table="pileEmpty">Chưa có lá bài nào trên bàn</p>
             </div>
-            <div class="player-seat"><span aria-hidden="true">♠</span> Bạn</div>
+            <div class="player-seat"><span aria-hidden="true">♠</span> <strong data-table="playerRole">Bạn</strong></div>
           </div>
           <aside class="action-log" aria-labelledby="tieu-de-dien-bien">
             <h2 id="tieu-de-dien-bien">Diễn biến</h2>
@@ -78,6 +79,7 @@
           <div class="section-heading hand-heading">
             <h2 id="tieu-de-tay-bai">Bài của bạn</h2>
             <span data-table="handCount"></span>
+            <span class="hand-status" data-table="handStatus"></span>
           </div>
           <div class="player-hand" data-table="hand" role="group" aria-label="Chọn các lá bài trên tay"></div>
           <p class="hand-empty" data-table="handEmpty" hidden>Bạn đã hết bài.</p>

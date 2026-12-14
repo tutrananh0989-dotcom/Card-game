@@ -21,7 +21,7 @@ export const catalog = [
     name: 'So điểm trực tiếp',
     suit: '♦',
     games: [
-      { id: 'ba-cay', name: 'Ba cây' },
+      { id: 'ba-cay', name: 'Ba Cây miền Bắc', gameId: 'bai-cao', options: { mode: 'ba-cay' } },
       { id: 'bai-cao', name: 'Bài cào' },
       { id: 'xi-dach', name: 'Xì dách' },
     ],

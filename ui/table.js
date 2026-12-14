@@ -2,12 +2,22 @@ import { getCardLabel } from '../core/deck.js';
 import { renderCard } from './card-renderer.js';
 
 const seatPositions = {
+  1: ['top'],
+  2: ['upper-left', 'upper-right'],
   3: ['left', 'top', 'right'],
   4: ['left', 'upper-left', 'upper-right', 'right'],
   5: ['left', 'upper-left', 'top', 'upper-right', 'right'],
 };
 
 const cardBack = renderCard(null, { faceDown: true, decorative: true });
+
+function showCard(card, { flip = false, delay = 0, ...options } = {}) {
+  const face = renderCard(card, options);
+  if (!flip) return face;
+  return `<span class="flipping-card" style="--flip-delay:${delay}ms">
+    <span class="flip-front">${face}</span><span class="flip-back" aria-hidden="true">${cardBack}</span>
+  </span>`;
+}
 
 export function createTable(root, { onResult }) {
   const elements = Object.fromEntries(Array.from(root.querySelectorAll('[data-table]'), (element) =>
@@ -19,6 +29,7 @@ export function createTable(root, { onResult }) {
   let reportedResult = false;
   let validMoves = [];
   let hinted = new Set();
+  let hintMoveId;
   const selected = new Set();
   const actionButtons = new Map();
 
@@ -32,31 +43,52 @@ export function createTable(root, { onResult }) {
       if (active) seat.setAttribute('aria-current', 'true');
       const name = document.createElement('span');
       name.textContent = player.name;
+      seat.append(name);
+      if (player.roleLabel) {
+        const role = document.createElement('span');
+        role.className = 'seat-role';
+        role.textContent = player.roleLabel;
+        seat.append(role);
+      }
       const count = player.hand?.length ?? player.cardCount ?? 0;
       const cards = document.createElement('span');
       cards.className = 'seat-cards';
-      if (count > 0) cards.innerHTML = cardBack;
-      const countLabel = document.createElement('span');
-      countLabel.textContent = `${count} lá`;
-      cards.append(countLabel);
-      seat.append(name, cards);
+      if (player.revealed && player.hand?.length) {
+        cards.classList.add('seat-cards--revealed');
+        cards.innerHTML = player.hand.map((card, cardIndex) => showCard(card, {
+          flip: state.result?.reveal, delay: (index + cardIndex) * 85,
+        })).join('');
+        const score = document.createElement('span');
+        score.className = 'seat-score';
+        score.textContent = player.scoreLabel ?? '';
+        seat.append(cards, score);
+      } else {
+        if (count > 0) cards.innerHTML = cardBack;
+        const countLabel = document.createElement('span');
+        countLabel.textContent = `${count} lá`;
+        cards.append(countLabel);
+        seat.append(cards);
+      }
       return seat;
     }));
   }
 
   function renderHand() {
-    const hand = state.players[0].hand;
-    const canSelect = !state.result && state.currentPlayerIndex === 0;
+    const player = state.players[0];
+    const { hand } = player;
+    const canSelect = !player.faceDown && validMoves.some((move) => move.cardIds?.length);
     elements.hand.replaceChildren(...hand.map((card) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'hand-card';
-      button.dataset.cardId = card.id;
-      button.setAttribute('aria-label', getCardLabel(card));
-      button.disabled = !canSelect;
-      return button;
+      const item = document.createElement(canSelect ? 'button' : 'span');
+      item.className = 'hand-card';
+      if (canSelect) {
+        item.type = 'button';
+        item.dataset.cardId = card.id;
+      }
+      return item;
     }));
     elements.handCount.textContent = `${hand.length} lá`;
+    elements.handStatus.textContent = player.scoreLabel ?? '';
+    elements.playerRole.textContent = player.roleLabel ? `Bạn · ${player.roleLabel}` : 'Bạn';
     elements.handEmpty.hidden = hand.length > 0;
   }
 
@@ -66,21 +98,27 @@ export function createTable(root, { onResult }) {
   }
 
   function renderSelection() {
-    state.players[0].hand.forEach((card, index) => {
-      const button = elements.hand.children[index];
+    const player = state.players[0];
+    player.hand.forEach((card, index) => {
+      const item = elements.hand.children[index];
+      const selectable = item.tagName === 'BUTTON';
       const isSelected = selected.has(card.id);
       const isHinted = hinted.has(card.id);
-      button.classList.toggle('is-selected', isSelected);
-      button.classList.toggle('is-hinted', isHinted);
-      button.setAttribute('aria-pressed', String(isSelected));
-      button.setAttribute('aria-label', `${getCardLabel(card)}${isHinted ? ', lá bài được gợi ý' : ''}`);
-      button.innerHTML = renderCard(card, {
-        selected: isSelected, hint: isHinted, disabled: button.disabled, decorative: true,
+      item.classList.toggle('is-selected', isSelected);
+      item.classList.toggle('is-hinted', isHinted);
+      if (selectable) {
+        item.setAttribute('aria-pressed', String(isSelected));
+        item.setAttribute('aria-label', `${getCardLabel(card)}${isHinted ? ', lá bài được gợi ý' : ''}`);
+      }
+      item.innerHTML = showCard(card, {
+        faceDown: player.faceDown, selected: isSelected, hint: isHinted, decorative: selectable,
+        flip: state.result?.reveal, delay: index * 85,
       });
     });
 
     for (const [label, button] of actionButtons) {
       button.disabled = !validMoves.some((move) => move.label === label && matchesSelection(move));
+      button.classList.toggle('is-hinted', validMoves.some((move) => move.id === hintMoveId && move.label === label));
     }
   }
 
@@ -110,7 +148,8 @@ export function createTable(root, { onResult }) {
 
     const tableCards = state.tableCards ?? [];
     elements.pile.innerHTML = tableCards.map((card) => renderCard(card)).join('');
-    elements.pileEmpty.hidden = tableCards.length > 0;
+    elements.pileEmpty.textContent = state.tableNote ?? 'Chưa có lá bài nào trên bàn';
+    elements.pileEmpty.hidden = tableCards.length > 0 || Boolean(state.result && state.tableNote);
     elements.log.replaceChildren(...(state.log ?? []).slice(-5).reverse().map((message) => {
       const entry = document.createElement('li');
       entry.textContent = message;
@@ -141,6 +180,8 @@ export function createTable(root, { onResult }) {
     elements.logEmpty.hidden = false;
     elements.hand.replaceChildren();
     elements.handCount.textContent = '';
+    elements.handStatus.textContent = '';
+    elements.playerRole.textContent = 'Bạn';
     elements.handEmpty.hidden = true;
     renderActions();
   }
@@ -150,6 +191,7 @@ export function createTable(root, { onResult }) {
       state = game.applyMove(state, move);
       selected.clear();
       hinted.clear();
+      hintMoveId = undefined;
       elements.hintText.textContent = '';
       render();
     } catch {
@@ -182,10 +224,12 @@ export function createTable(root, { onResult }) {
       const hint = game.getHint(state);
       const move = hint?.move && validMoves.find(({ id }) => id === hint.move.id);
       hinted = new Set(move?.cardIds ?? []);
+      hintMoveId = move?.id;
       elements.hintText.textContent = move && hint.explanation ? hint.explanation : 'Chưa có gợi ý cho lượt này.';
       renderSelection();
     } catch {
       hinted.clear();
+      hintMoveId = undefined;
       elements.hintText.textContent = 'Chưa thể xem gợi ý cho lượt này.';
       renderSelection();
     }
@@ -198,6 +242,7 @@ export function createTable(root, { onResult }) {
     validMoves = [];
     selected.clear();
     hinted.clear();
+    hintMoveId = undefined;
     elements.hintText.textContent = '';
   }
 
@@ -208,7 +253,7 @@ export function createTable(root, { onResult }) {
     try {
       state = game.createInitialState(options);
       if (!Object.hasOwn(seatPositions, state.players.length - 1)) {
-        throw new RangeError('Bàn cần từ 4 đến 6 người chơi.');
+        throw new RangeError('Bàn cần từ 2 đến 6 người chơi.');
       }
       render();
     } catch {

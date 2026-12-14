@@ -1,0 +1,7 @@
+{
+  "objective": "Có tay bài đứng đầu để nhận hũ Xu. Nếu nhiều người đồng hạng nhất, họ chia hũ.",
+  "dealing": "Mỗi người nhận ba lá úp. Chọn mức cược trong số Xu đang có, đợi các bot theo cược rồi bấm “Lật bài”.",
+  "ranking": "Bài Cào 52 lá: Ba Tây (ba lá J, Q hoặc K) mạnh hơn 9 nút. Bài thường lấy hàng đơn vị của tổng, với Át tính 1 và J, Q, K tính 10.\nBa Cây miền Bắc 36 lá: Chỉ dùng Át đến 9; tổng tròn chục tính 10 nút.",
+  "specialRules": "Với 52 lá, đồng nút thì đồng hạng. Với 36 lá, đồng nút thì so lá mạnh nhất theo Rô > Cơ > Chuồn > Bích, rồi so Át > 9 > … > 2 nếu cùng chất.",
+  "tips": "Chọn mức cược thấp để giới hạn số Xu có thể mất khi bài còn úp. Nếu hết Xu, bạn vẫn có thể chơi thử."
+}
