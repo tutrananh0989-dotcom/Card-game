@@ -95,20 +95,21 @@
                 <div class="binh-results"></div>
               </div>
               <div class="action-bar">
-                <button class="button button--outline" type="button" data-binh-hint>Gợi ý xếp bài</button>
-                <button class="button button--gold" type="button" data-binh-submit>Chốt bài</button>
+                <button class="button button--outline" type="button" data-binh-hint aria-keyshortcuts="H">Gợi ý xếp bài <kbd class="shortcut-key" aria-hidden="true">H</kbd></button>
+                <button class="button button--gold" type="button" data-binh-submit aria-keyshortcuts="Space"><span data-binh-submit-label>Chốt bài</span> <kbd class="shortcut-key" aria-hidden="true">Space</kbd></button>
               </div>
             </section>
-            <button class="button button--gold result-replay" id="choi-van-moi" data-table="replay" type="button" hidden>Chơi ván mới</button>
+            <button class="button button--gold result-replay" id="choi-van-moi" data-table="replay" type="button" aria-keyshortcuts="Enter" hidden>Chơi ván mới</button>
           </div>
 
           <section class="player-panel" aria-label="Bài của bạn">
             <div class="hand-controls" data-table="standardHand">
               <p class="hint-text" data-table="hintText" role="status"></p>
+              <p class="sort-toast" data-table="sortToast" role="status"></p>
               <div class="action-bar">
                 <div class="move-actions" data-table="actions"></div>
-                <button class="button button--outline" type="button" data-table="sortButton">Xếp bài</button>
-                <button class="button button--outline hint-button" type="button" data-table="hintButton"><span aria-hidden="true">✦</span> Gợi ý</button>
+                <button class="button button--outline" type="button" data-table="sortButton" aria-keyshortcuts="S">Xếp bài <kbd class="shortcut-key" aria-hidden="true">S</kbd></button>
+                <button class="button button--outline hint-button" type="button" data-table="hintButton" aria-keyshortcuts="H"><span aria-hidden="true">✦</span> Gợi ý <kbd class="shortcut-key" aria-hidden="true">H</kbd></button>
               </div>
               <div class="player-hand" data-table="hand" role="group" aria-label="Các lá bài trên tay"></div>
               <p class="hand-empty" data-table="handEmpty" hidden>Bạn đã hết bài.</p>
@@ -132,6 +133,7 @@
             <div class="drawer-buttons">
               <button class="button button--outline" id="mo-huong-dan" type="button" aria-haspopup="dialog">Hướng dẫn</button>
               <button class="table-tool" id="tat-hieu-ung" type="button" aria-pressed="false">Tắt hiệu ứng</button>
+              <button class="table-tool" type="button" data-table="autoCombo" aria-pressed="true" title="Tự chọn bộ bài có thể đánh để đè bộ trên bàn">Tự chọn bộ</button>
               <button class="button button--gold" id="van-moi" type="button">Ván mới</button>
             </div>
             <div class="drawer-options">

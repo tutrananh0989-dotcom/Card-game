@@ -67,6 +67,7 @@ function updateBalance() {
 }
 
 const table = createTable(tableScreen, {
+  storage,
   onMove: playCardSound,
   onResult(game, result) {
     if (game === tablePreview) return;

@@ -3,6 +3,7 @@ import { getCardLabel, getRankValue } from '../core/deck.js';
 import { findOptimalPhoms } from '../games/phom/engine.js';
 import { cardPose, createCardAnimator } from './card-animator.js';
 import { renderCard } from './card-renderer.js';
+import { bindHandSwipe } from './hand-swipe.js';
 import { createTanTable } from './tan-table.js';
 import { createMauBinhTable } from './mau-binh-table.js';
 import { renderPhomTable } from './phom-table.js';
@@ -17,6 +18,12 @@ const seatPositions = {
   5: ['left', 'upper-left', 'top', 'upper-right', 'right'],
 };
 const climbingGames = new Set(['tien-len-mn', 'tien-len-mb', 'sam-loc']);
+const dimmedGames = new Set([...climbingGames, 'tan', 'catte']);
+const sortModes = ['Xếp theo Số', 'Xếp theo Chất', 'Gom theo Bộ'];
+const primaryMoveIds = new Set([
+  'play', 'thoi', 'decline', 'lead', 'beat', 'show', 'attack', 'defend', 'reinforce',
+  'draw', 'stand', 'inspect-all', 'eat', 'lay', 'discard', 'send', 'call', 'check', 'reveal', 'match', 'bet-0',
+]);
 const cardBack = renderCard(null, { faceDown: true, decorative: true });
 const numbers = new Intl.NumberFormat('vi-VN');
 const formatXu = (count) => `${numbers.format(count)} Xu`;
@@ -73,7 +80,7 @@ function moveCaption(move) {
   return `${move.isChop ? 'Chặt' : 'Đánh'} ${combo[0].toLocaleUpperCase('vi')}${combo.slice(1)}`;
 }
 
-export function createTable(root, { onResult, onMove }) {
+export function createTable(root, { onResult, onMove, storage }) {
   const elements = Object.fromEntries(Array.from(root.querySelectorAll('[data-table]'), (element) =>
     [element.dataset.table, element],
   ));
@@ -89,7 +96,8 @@ export function createTable(root, { onResult, onMove }) {
   let seatActions = new Map();
   let validMoves = [];
   let orderedHand = [];
-  let sortOrder;
+  let sortMode = 0;
+  let sortToastTimer;
   let hinted = new Set();
   let hintMoveId;
   let selectedTarget;
@@ -97,6 +105,7 @@ export function createTable(root, { onResult, onMove }) {
   let warnedMissingPile = false;
   const selected = new Set();
   const actionButtons = new Map();
+  const preferences = new Map();
   const animator = createCardAnimator();
   const back = document.createElement('template');
   back.innerHTML = cardBack;
@@ -109,6 +118,48 @@ export function createTable(root, { onResult, onMove }) {
     if (!isHumanTurn()) return;
     selectedTarget = targetId;
     renderSelection();
+  });
+  const resetSwipe = bindHandSwipe(elements.hand, {
+    canSelect: () => Boolean(state && isHumanTurn()),
+    isSelected: (id) => selected.has(id),
+    toggle: toggleCard,
+    paint(ids, value) {
+      for (const id of ids) {
+        if (value) selected.add(id);
+        else selected.delete(id);
+      }
+      renderSelection();
+    },
+  });
+
+  function readPreference(key) {
+    if (preferences.has(key)) return preferences.get(key);
+    try {
+      return storage?.getItem(`song-bai-viet:${key}`);
+    } catch {
+      return undefined;
+    }
+  }
+
+  function writePreference(key, value) {
+    preferences.set(key, value);
+    try {
+      storage?.setItem(`song-bai-viet:${key}`, value);
+    } catch {
+      // Keep the preference for the current session if storage is unavailable.
+    }
+  }
+
+  function sortPreference() {
+    return `hand-sort:${game.id ?? 'preview'}`;
+  }
+
+  let autoCombo = readPreference('auto-combo') !== 'false';
+  elements.autoCombo.setAttribute('aria-pressed', String(autoCombo));
+  elements.autoCombo.addEventListener('click', () => {
+    autoCombo = !autoCombo;
+    elements.autoCombo.setAttribute('aria-pressed', String(autoCombo));
+    writePreference('auto-combo', String(autoCombo));
   });
 
   root.addEventListener('click', (event) => {
@@ -192,14 +243,26 @@ export function createTable(root, { onResult, onMove }) {
   }
 
   function renderHand() {
+    resetSwipe();
     const player = state.players[0];
     const { hand } = player;
     const canSelect = !player.faceDown && validMoves.some((move) => move.cardIds?.length);
-    orderedHand = [...hand];
-    if (sortOrder) {
-      const byRank = climbingGames.has(game.id) ? compareCards : (first, second) =>
-        getRankValue(first.rank) - getRankValue(second.rank) || suitOrder[first.suit] - suitOrder[second.suit];
-      orderedHand.sort((first, second) => (sortOrder === 'suit' ? suitOrder[first.suit] - suitOrder[second.suit] : 0) || byRank(first, second));
+    const dim = isHumanTurn() && !player.faceDown && dimmedGames.has(game.id) && state.phase !== 'declare';
+    const playable = new Set();
+    if (dim) {
+      for (const move of validMoves) {
+        const ids = move.id === 'swap' ? playedCards(move, player).map(({ id }) => id) : move.cardIds;
+        for (const id of ids ?? []) playable.add(id);
+      }
+    }
+    const byRank = climbingGames.has(game.id) ? compareCards : (first, second) =>
+      getRankValue(first.rank) - getRankValue(second.rank) || suitOrder[first.suit] - suitOrder[second.suit];
+    orderedHand = [...hand].sort(byRank);
+    if (sortMode === 1) orderedHand.sort((first, second) => suitOrder[first.suit] - suitOrder[second.suit]);
+    if (sortMode === 2) {
+      const counts = new Map();
+      for (const { rank } of hand) counts.set(rank, (counts.get(rank) ?? 0) + 1);
+      orderedHand.sort((first, second) => (counts.get(second.rank) > 1) - (counts.get(first.rank) > 1));
     }
     const gaps = Math.max(1, hand.length - 1);
     elements.hand.style.setProperty('--hand-gaps', gaps);
@@ -207,6 +270,7 @@ export function createTable(root, { onResult, onMove }) {
     elements.hand.replaceChildren(...orderedHand.map((card, index) => {
       const item = document.createElement(canSelect ? 'button' : 'span');
       item.className = 'hand-card';
+      item.classList.toggle('is-unplayable', dim && !playable.has(card.id));
       const position = hand.length < 2 ? 0 : index / gaps * 2 - 1;
       const spread = Math.min(gaps / 8, 1);
       item.style.setProperty('--card-angle', `${position * spread * 12}deg`);
@@ -228,7 +292,7 @@ export function createTable(root, { onResult, onMove }) {
     }));
     elements.handEmpty.hidden = hand.length > 0;
     elements.sortButton.disabled = !isHumanTurn() || player.faceDown || hand.length < 2;
-    elements.sortButton.title = sortOrder === 'rank' ? 'Xếp theo chất' : 'Xếp theo hạng';
+    elements.sortButton.title = sortModes[sortMode];
   }
 
   function matchesSelection(move) {
@@ -248,14 +312,27 @@ export function createTable(root, { onResult, onMove }) {
       if (item.tagName === 'BUTTON') {
         const locked = player.lockedCardIds?.includes(card.id) ? ', lá đã ăn' : '';
         const hint = isHinted ? ', lá bài được gợi ý' : '';
+        const unplayable = item.classList.contains('is-unplayable') ? ', chưa thể đánh ở lượt này' : '';
         item.setAttribute('aria-pressed', String(isSelected));
-        item.setAttribute('aria-label', `${getCardLabel(card)}${locked}${hint}`);
+        item.setAttribute('aria-label', `${getCardLabel(card)}${locked}${hint}${unplayable}`);
       }
     });
 
     for (const [label, button] of actionButtons) {
       button.disabled = !validMoves.some((move) => move.label === label && matchesSelection(move));
       button.classList.toggle('is-hinted', validMoves.some((move) => move.id === hintMoveId && move.label === label));
+    }
+    const primary = validMoves.filter((move) => move.label === 'Đánh bài' ||
+      primaryMoveIds.has(move.id.split(':', 1)[0]) || (game.id === 'catte' && move.id.startsWith('fold:')));
+    const primaryLabel = (primary.find(matchesSelection) ?? primary[0])?.label ?? 'Đánh bài';
+    const passLabel = validMoves.find(({ id }) => id === 'pass')?.label ?? 'Bỏ lượt';
+    for (const [label, button] of actionButtons) {
+      const key = label === primaryLabel ? 'Space' : label === passLabel ? 'Escape' : '';
+      const badge = button.lastElementChild;
+      if (key) button.setAttribute('aria-keyshortcuts', key);
+      else button.removeAttribute('aria-keyshortcuts');
+      badge.hidden = !key;
+      badge.textContent = key === 'Escape' ? 'Esc' : key;
     }
     if (game.tableLayout === 'tan') tanTable.markTargets(selectedTarget, hintedTarget);
   }
@@ -273,6 +350,11 @@ export function createTable(root, { onResult, onMove }) {
       button.type = 'button';
       button.className = 'button button--gold';
       button.textContent = tableText(label);
+      const badge = document.createElement('kbd');
+      badge.className = 'shortcut-key';
+      badge.hidden = true;
+      badge.setAttribute('aria-hidden', 'true');
+      button.append(badge);
       button.addEventListener('click', () => {
         const move = validMoves.find((candidate) => candidate.label === label && matchesSelection(candidate));
         if (move) submitMove(move);
@@ -344,7 +426,7 @@ export function createTable(root, { onResult, onMove }) {
     if (arranging) {
       mauBinhTable.render(state, humanTurn);
     } else {
-      validMoves = humanTurn ? game.getValidMoves(state) : [];
+      validMoves = humanTurn ? game.getValidMoves(state, 0) : [];
       renderPile();
       renderHand();
       renderActions();
@@ -655,27 +737,83 @@ export function createTable(root, { onResult, onMove }) {
   }
 
   function submitMove(move) {
-    if (state && isHumanTurn()) void runTurns(match.signal, move);
+    if (state && isHumanTurn()) {
+      resetSwipe();
+      void runTurns(match.signal, move);
+    }
   }
 
-  elements.hand.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-card-id]');
-    if (!state || !isHumanTurn() || !button) return;
-    const { cardId } = button.dataset;
-    if (selected.has(cardId)) selected.delete(cardId);
-    else selected.add(cardId);
+  function toggleCard(cardId) {
+    if (selected.has(cardId)) {
+      selected.delete(cardId);
+    } else {
+      let best;
+      if (autoCombo && selected.size === 0 && climbingGames.has(game.id) && state.trick?.combo.cards.length > 1) {
+        for (const move of validMoves) {
+          if (!move.combo || move.cardIds.length < 2 || !move.cardIds.includes(cardId)) continue;
+          if (!best || move.cardIds.length < best.cardIds.length ||
+            (move.cardIds.length === best.cardIds.length && compareCards(move.combo.top, best.combo.top) < 0)) best = move;
+        }
+      }
+      for (const id of best?.cardIds ?? [cardId]) selected.add(id);
+    }
     renderSelection();
-  });
+  }
 
   elements.sortButton.addEventListener('click', () => {
     if (!state || !isHumanTurn()) return;
-    sortOrder = sortOrder === 'rank' ? 'suit' : 'rank';
+    sortMode = (sortMode + 1) % sortModes.length;
+    writePreference(sortPreference(), String(sortMode));
     renderHand();
     renderSelection();
+    clearTimeout(sortToastTimer);
+    elements.sortToast.textContent = sortModes[sortMode];
+    sortToastTimer = setTimeout(() => { elements.sortToast.textContent = ''; }, 1400);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (!state || root.hidden || phase || event.defaultPrevented || event.isComposing ||
+      event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]') ||
+      event.target.isContentEditable || event.target.closest?.('input, textarea, select, [role="textbox"]')) return;
+
+    if (event.key === 'Enter' && state.result && !elements.replay.hidden) {
+      event.preventDefault();
+      const revealing = root.getAnimations?.({ subtree: true }).some((animation) =>
+        animation.animationName === 'flip-card' && (animation.pending || animation.playState === 'running'));
+      if (!event.repeat && !revealing) elements.replay.click();
+      return;
+    }
+    if (!isHumanTurn()) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (![' ', 'Escape', 's', 'h'].includes(key)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+
+    const arranging = game.tableLayout === 'mau-binh';
+    if (key === 's') {
+      if (!arranging) elements.sortButton.click();
+    } else if (key === 'h') {
+      if (arranging) elements.mauBinh.querySelector('[data-binh-hint]').click();
+      else elements.hintButton.click();
+    } else if (key === ' ') {
+      const primary = arranging ? elements.mauBinh.querySelector('[data-binh-submit]') :
+        elements.actions.querySelector('[aria-keyshortcuts="Space"]');
+      primary?.click();
+    } else if (arranging) {
+      mauBinhTable.clearSelection();
+    } else if (selected.size) {
+      resetSwipe();
+      selected.clear();
+      renderSelection();
+    } else {
+      elements.actions.querySelector('[aria-keyshortcuts="Escape"]')?.click();
+    }
   });
 
   elements.hintButton.addEventListener('click', () => {
     if (!state || !isHumanTurn()) return;
+    clearTimeout(sortToastTimer);
+    elements.sortToast.textContent = '';
     try {
       const hint = game.getHint(state);
       const move = hint?.move && validMoves.find(({ id }) => id === hint.move.id);
@@ -695,6 +833,9 @@ export function createTable(root, { onResult, onMove }) {
   });
 
   function stop() {
+    resetSwipe();
+    clearTimeout(sortToastTimer);
+    elements.sortToast.textContent = '';
     match?.abort();
     game = undefined;
     state = undefined;
@@ -704,7 +845,6 @@ export function createTable(root, { onResult, onMove }) {
     seatActions = new Map();
     validMoves = [];
     orderedHand = [];
-    sortOrder = undefined;
     actionButtons.clear();
     selected.clear();
     hinted.clear();
@@ -718,6 +858,8 @@ export function createTable(root, { onResult, onMove }) {
   function start(nextGame, options) {
     stop();
     game = nextGame;
+    const savedSort = Number(readPreference(sortPreference()));
+    sortMode = Object.hasOwn(sortModes, savedSort) ? savedSort : 0;
     startingChips = options.chips ?? 1000;
     match = new AbortController();
     reportedResult = false;

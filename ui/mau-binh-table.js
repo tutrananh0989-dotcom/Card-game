@@ -11,6 +11,7 @@ export function createMauBinhTable(root, { submit, hint }) {
   const results = root.querySelector('.binh-results');
   const hintButton = root.querySelector('[data-binh-hint]');
   const submitButton = root.querySelector('[data-binh-submit]');
+  const submitLabel = root.querySelector('[data-binh-submit-label]');
   let state;
   let hand;
   let layout;
@@ -62,7 +63,7 @@ export function createMauBinhTable(root, { submit, hint }) {
       state.result ? '' : 'Đã chốt bài. Đang đợi các đối thủ xếp xong.';
     hintButton.disabled = !active;
     submitButton.disabled = !active;
-    submitButton.textContent = active && evaluation.foul ? 'Chốt bài lủng' : 'Chốt bài';
+    submitLabel.textContent = active && evaluation.foul ? 'Chốt bài lủng' : 'Chốt bài';
     rows.replaceChildren(...layout.map((chi, index) => {
       const row = document.createElement('section');
       row.className = 'binh-row';
@@ -148,6 +149,13 @@ export function createMauBinhTable(root, { submit, hint }) {
   });
 
   return {
+    clearSelection() {
+      if (!selection || !editing()) return;
+      const card = selection;
+      selection = undefined;
+      draw();
+      focusCard(card);
+    },
     render(next, interactive) {
       const showResults = !state?.result && next.result;
       state = next;
