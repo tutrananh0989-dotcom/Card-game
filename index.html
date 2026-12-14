@@ -3,53 +3,129 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Sòng Bài Việt, nơi chơi các trò bài Việt với bot ngay trên trình duyệt.">
+    <meta name="description" content="Sòng Bài Việt, nơi chơi các trò chơi bài Việt với bot ngay trên trình duyệt.">
+    <meta name="theme-color" content="#111e1a">
     <title>Sòng Bài Việt - Chơi Với Bot</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="./styles.css">
-    <script type="module" src="./main.js"></script>
+    <script type="module" src="./ui/app.js"></script>
   </head>
-  <body class="min-h-screen bg-[#f5f0e4] text-[#152c23] antialiased">
-    <header class="mx-auto flex max-w-6xl items-center px-5 py-6 sm:px-8">
-      <a class="flex items-center gap-3 font-semibold" href="./">
-        <span class="grid size-9 place-items-center rounded-lg bg-[#173c30] text-xl text-[#f7e5bd]" aria-hidden="true">♠</span>
-        Sòng Bài Việt
-      </a>
+  <body>
+    <header class="site-header">
+      <div class="shell header-content">
+        <a class="brand" href="./" id="ve-sanh-logo"><span aria-hidden="true">♠</span> Sòng Bài Việt</a>
+        <button class="balance" type="button" id="mo-thong-ke" aria-haspopup="dialog">
+          <span class="coin" aria-hidden="true">✦</span>
+          <span id="so-du">1.000 Xu</span>
+          <span class="balance-label">Thống kê</span>
+        </button>
+      </div>
     </header>
 
-    <main class="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
-      <section class="hero grid items-center overflow-hidden rounded-3xl px-7 py-12 text-[#fff4d8] sm:px-12 md:grid-cols-[1fr_0.75fr] md:py-0 md:pl-16">
-        <div class="relative z-10">
-          <h1 class="display-font text-5xl leading-[0.99] font-semibold tracking-tight sm:text-6xl lg:text-7xl">
-            Sòng Bài Việt
-            <span class="mt-4 block text-3xl font-normal text-[#e5c58d] sm:text-4xl">Chơi Với Bot</span>
-          </h1>
-          <a class="mt-8 inline-flex items-center gap-3 rounded-full bg-[#f1d498] px-5 py-3 text-sm font-semibold text-[#173328] hover:bg-[#ffe8b8]" href="#tro-choi">
-            Xem danh sách trò chơi <span aria-hidden="true">↓</span>
-          </a>
+    <main class="shell">
+      <div id="sanh">
+        <section class="hero" aria-labelledby="tieu-de-sanh">
+          <div class="hero-copy">
+            <h1 class="display-font" id="tieu-de-sanh" tabindex="-1">Sòng Bài Việt <span>Chơi với bot</span></h1>
+            <p>Khám phá các trò bài Việt và thử cách chơi trên bàn mẫu.</p>
+            <a class="button button--gold" href="#tro-choi">Xem trò chơi <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="card-fan" id="bai-trang-tri" aria-hidden="true"></div>
+        </section>
+
+        <section id="tro-choi" class="lobby scroll-mt-6" aria-labelledby="tieu-de-tro-choi">
+          <div class="section-heading">
+            <h2 class="display-font" id="tieu-de-tro-choi">Danh sách trò chơi</h2>
+            <button class="button button--outline" id="mo-ban-mau" type="button">Xem bàn mẫu <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="catalog" id="danh-muc"></div>
+          <noscript>Bật JavaScript để xem danh sách trò chơi và bàn mẫu.</noscript>
+        </section>
+      </div>
+
+      <section class="table-screen" id="ban-choi" aria-labelledby="ten-ban" hidden>
+        <button class="back-button" id="ve-sanh" type="button"><span aria-hidden="true">←</span> Về sảnh</button>
+        <div class="section-heading table-heading">
+          <h1 class="display-font" id="ten-ban" tabindex="-1"></h1>
+          <div class="table-tools">
+            <label class="seat-picker" id="chon-ghe" hidden>
+              Số ghế
+              <select id="so-ghe"></select>
+            </label>
+            <button class="button button--outline" id="mo-huong-dan" type="button" aria-haspopup="dialog">Hướng dẫn luật chơi</button>
+            <button class="button button--outline" id="van-moi" type="button">Ván mới</button>
+          </div>
         </div>
 
-        <div class="card-fan" aria-hidden="true">
-          <div class="playing-card playing-card--club"><span>K<br>♣</span><strong>♣</strong></div>
-          <div class="playing-card playing-card--heart"><span>Q<br>♥</span><strong>♥</strong></div>
-          <div class="playing-card playing-card--spade"><span>A<br>♠</span><strong>♠</strong></div>
+        <div class="table-layout">
+          <div class="felt">
+            <ul class="table-seats" aria-label="Ghế của các đối thủ" data-table="seats"></ul>
+            <div class="table-center">
+              <p class="turn-indicator" data-table="turn" role="status"></p>
+              <div class="table-pile" data-table="pile" aria-label="Các lá bài trên bàn"></div>
+              <p class="pile-empty" data-table="pileEmpty">Chưa có lá bài nào trên bàn</p>
+            </div>
+            <div class="player-seat"><span aria-hidden="true">♠</span> Bạn</div>
+          </div>
+          <aside class="action-log" aria-labelledby="tieu-de-dien-bien">
+            <h2 id="tieu-de-dien-bien">Diễn biến</h2>
+            <ol data-table="log"></ol>
+            <p data-table="logEmpty">Chưa có diễn biến.</p>
+          </aside>
         </div>
-      </section>
 
-      <section id="tro-choi" class="mt-10 scroll-mt-6 sm:mt-14" aria-labelledby="tieu-de-tro-choi">
-        <h2 id="tieu-de-tro-choi" class="display-font mb-5 text-3xl font-semibold sm:text-4xl">Danh sách trò chơi</h2>
-        <div id="danh-sach-trong" class="rounded-2xl border border-dashed border-[#b9ad95] bg-[#fbf7ed] px-5 py-10 text-center">
-          <span class="mb-3 inline-grid size-11 place-items-center rounded-full bg-[#e8eee4] text-xl text-[#245743]" aria-hidden="true">♣</span>
-          <p class="font-medium">Chưa có trò chơi nào.</p>
-        </div>
-        <ul id="danh-sach" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" hidden></ul>
-        <template id="mau-tro-choi">
-          <li class="rounded-2xl border border-[#d9cfba] bg-[#fbf7ed] p-5">
-            <h3 class="display-font text-2xl font-semibold"></h3>
-            <p class="mt-1 text-sm text-[#3d5b4f]"></p>
-          </li>
-        </template>
+        <section class="player-panel" aria-labelledby="tieu-de-tay-bai">
+          <div class="section-heading hand-heading">
+            <h2 id="tieu-de-tay-bai">Bài của bạn</h2>
+            <span data-table="handCount"></span>
+          </div>
+          <div class="player-hand" data-table="hand" role="group" aria-label="Chọn các lá bài trên tay"></div>
+          <p class="hand-empty" data-table="handEmpty" hidden>Bạn đã hết bài.</p>
+          <div class="action-bar">
+            <div class="move-actions" data-table="actions"></div>
+            <button class="button button--outline hint-button" type="button" data-table="hintButton"><span aria-hidden="true">✦</span> Gợi ý nước đi</button>
+          </div>
+          <p class="hint-text" data-table="hintText" role="status"></p>
+        </section>
       </section>
     </main>
+
+    <dialog class="modal" id="huong-dan" aria-labelledby="tieu-de-huong-dan">
+      <div class="modal-heading">
+        <h2 class="display-font" id="tieu-de-huong-dan">Hướng dẫn luật chơi</h2>
+        <form method="dialog"><button class="button button--outline" type="submit">Đóng</button></form>
+      </div>
+      <p class="dialog-status" id="trang-thai-huong-dan" role="status"></p>
+      <dl class="tutorial" id="noi-dung-huong-dan"></dl>
+    </dialog>
+
+    <dialog class="modal" id="thong-ke" aria-labelledby="tieu-de-thong-ke">
+      <div class="modal-heading">
+        <h2 class="display-font" id="tieu-de-thong-ke">Thống kê</h2>
+        <form method="dialog"><button class="button button--outline" type="submit">Đóng</button></form>
+      </div>
+      <p class="stats-balance" id="xu-thong-ke"></p>
+      <table class="stats-table">
+        <thead><tr><th scope="col">Trò chơi</th><th scope="col">Thắng</th><th scope="col">Thua</th></tr></thead>
+        <tbody id="ket-qua-tro-choi"></tbody>
+      </table>
+    </dialog>
+
+    <template id="mau-nhom">
+      <section class="game-group">
+        <div class="group-heading"><span class="group-suit" aria-hidden="true"></span><h3 class="display-font"></h3></div>
+        <ul class="game-list"></ul>
+      </section>
+    </template>
+    <template id="mau-tro-choi">
+      <li class="game-tile">
+        <h4></h4>
+        <span class="locked-badge">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
+          Sắp ra mắt
+        </span>
+        <button class="button button--gold button--small" type="button" hidden>Chơi ngay</button>
+      </li>
+    </template>
   </body>
 </html>
