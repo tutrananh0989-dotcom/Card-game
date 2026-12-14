@@ -3,7 +3,7 @@ export const catalog = [
     name: 'Đánh chặn & Xả bài',
     suit: '♠',
     games: [
-      { id: 'tien-len-mien-nam', name: 'Tiến lên miền Nam' },
+      { id: 'tien-len-mn', name: 'Tiến Lên Miền Nam' },
       { id: 'tien-len-mien-bac', name: 'Tiến lên miền Bắc' },
       { id: 'sam-loc', name: 'Sâm lốc' },
     ],

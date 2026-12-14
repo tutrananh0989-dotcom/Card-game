@@ -1,9 +1,10 @@
 # Sòng Bài Việt - Chơi Với Bot
 
-Trang chơi bài Việt với bot ngay trên trình duyệt. Vào **Bài Cào 3 Cây** để chọn bộ 52 lá hoặc chế độ **Ba Cây miền Bắc 36 lá**. Vào **Xì Dách** để làm Nhà con hoặc tự cầm Nhà cái.
+Trang chơi bài Việt với bot ngay trên trình duyệt. Chơi **Tiến Lên Miền Nam** với ba bot, chọn chế độ 52 hoặc 36 lá ở **Bài Cào 3 Cây**, hoặc tự cầm Nhà cái trong **Xì Dách**.
 
 - [Luật Bài Cào 3 Cây](games/bai-cao/RULES.md)
 - [Luật Xì Dách](games/xi-dach/RULES.md)
+- [Luật Tiến Lên Miền Nam](games/tien-len-mn/RULES.md)
 
 ## Chạy trên máy
 
@@ -25,7 +26,7 @@ Cài Node.js kèm npm, rồi chạy lệnh sau từ thư mục gốc:
 npm test
 ```
 
-Lệnh này gọi `node --test` để kiểm thử bộ bài và chạy 200 ván mô phỏng không cần trình duyệt cho mỗi trò chơi, cùng các kiểm thử luật riêng.
+Lệnh này gọi `node --test` để kiểm thử bộ bài và luật chơi, rồi mô phỏng 200 ván Bài Cào, 200 ván Xì Dách và 500 ván Tiến Lên Miền Nam không cần trình duyệt.
 
 ## Thêm trò chơi
 

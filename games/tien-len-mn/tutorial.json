@@ -1,0 +1,7 @@
+{
+  "objective": "Đánh hết 13 lá trước để về nhất. Sau đó bàn tiếp tục đánh để xác định hạng nhì, ba và bét.",
+  "dealing": "Bốn người nhận mỗi người 13 lá. Ván đầu, người giữ 3 Bích mở bằng bộ có lá đó. Từ ván sau, người về nhất ván trước mở bài.",
+  "ranking": "Hạng tăng dần từ 3, 4, …, K, A đến 2 (Heo). Cùng hạng thì Bích < Chuồn < Rô < Cơ. Đè bằng rác, đôi, sám cô, sảnh, đôi thông hoặc tứ quý cùng loại, cùng số lá và cao hơn. Sảnh và đôi thông không chứa Heo.",
+  "specialRules": "3 đôi thông chặt một Heo. Tứ quý chặt một Heo, đôi Heo hoặc 3 đôi thông. 4 đôi thông còn chặt được tứ quý và có thể đánh lại sau khi bỏ lượt nếu tới ghế mình. Tới trắng với sảnh rồng 3 đến Át, 5 đôi thông, tứ quý 2 hoặc 6 đôi. Người về bét còn Heo hoặc hàng phải trả điểm thối cho người về ba.",
+  "tips": "Bấm “Gợi ý nước đi” để tô sáng các lá được đề xuất, rồi chọn các lá đó và bấm “Đánh bài” hoặc “Chặt”. Hãy để ý số lá đối thủ còn giữ trước khi bỏ lượt hoặc giữ Heo."
+}

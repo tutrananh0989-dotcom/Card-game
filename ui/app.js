@@ -7,6 +7,7 @@ import { previewTutorial, tablePreview } from './table-preview.js';
 
 const byId = (id) => document.getElementById(id);
 const registeredGames = new Map(games.map((game) => [game.id, game]));
+const previousWinners = new Map();
 const tutorialSections = [
   ['objective', 'Mục tiêu'],
   ['dealing', 'Chia bài'],
@@ -40,6 +41,7 @@ function updateBalance() {
 const table = createTable(tableScreen, {
   onResult(game, result) {
     if (game === tablePreview) return;
+    if (Number.isInteger(result.winnerIndex)) previousWinners.set(game.id, result.winnerIndex);
     stats.recordResult(game.id, result);
     updateBalance();
   },
@@ -49,7 +51,10 @@ function startMatch() {
   const options = Object.fromEntries(Array.from(gameOptions.querySelectorAll('select'), (select) =>
     [select.name, select.value],
   ));
-  table.start(activeGame, { ...options, playerCount: Number(seatSelect.value), chips: stats.chips });
+  table.start(activeGame, {
+    ...options, playerCount: Number(seatSelect.value), chips: stats.chips,
+    previousWinnerIndex: previousWinners.get(activeGame.id),
+  });
 }
 
 function openTable(game, opener, defaults = {}) {
