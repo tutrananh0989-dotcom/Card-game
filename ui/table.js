@@ -2,6 +2,7 @@ import { getCardLabel } from '../core/deck.js';
 import { renderCard } from './card-renderer.js';
 import { createTanTable } from './tan-table.js';
 import { createMauBinhTable } from './mau-binh-table.js';
+import { renderPhomTable } from './phom-table.js';
 
 const seatPositions = {
   1: ['top'],
@@ -124,16 +125,24 @@ export function createTable(root, { onResult }) {
       const selectable = item.tagName === 'BUTTON';
       const isSelected = selected.has(card.id);
       const isHinted = hinted.has(card.id);
+      const isLocked = player.lockedCardIds?.includes(card.id);
       item.classList.toggle('is-selected', isSelected);
       item.classList.toggle('is-hinted', isHinted);
       if (selectable) {
         item.setAttribute('aria-pressed', String(isSelected));
-        item.setAttribute('aria-label', `${getCardLabel(card)}${isHinted ? ', lá bài được gợi ý' : ''}`);
+        item.setAttribute('aria-label', `${getCardLabel(card)}${isLocked ? ', lá đã ăn' : ''}${isHinted ? ', lá bài được gợi ý' : ''}`);
       }
       item.innerHTML = showCard(card, {
         faceDown: player.faceDown, selected: isSelected, hint: isHinted, decorative: selectable,
         flip: state.result?.reveal, delay: index * 85,
       });
+      if (isLocked) {
+        const badge = document.createElement('span');
+        badge.className = 'phom-locked';
+        badge.textContent = 'Đã ăn';
+        if (selectable) badge.setAttribute('aria-hidden', 'true');
+        item.append(badge);
+      }
     });
 
     for (const [label, button] of actionButtons) {
@@ -169,7 +178,10 @@ export function createTable(root, { onResult }) {
 
     const tableCards = state.tableCards ?? [];
     const usesTanLayout = game.tableLayout === 'tan';
+    const usesPhomLayout = game.tableLayout === 'phom';
     elements.tan.hidden = !usesTanLayout;
+    elements.phom.hidden = !usesPhomLayout;
+    if (usesPhomLayout) renderPhomTable(elements.phom, state);
     if (usesTanLayout) {
       const targets = new Set(validMoves.flatMap(({ targetId }) => targetId === undefined ? [] : [targetId]));
       selectedTarget = targets.size === 1 ? targets.values().next().value : undefined;
@@ -177,7 +189,7 @@ export function createTable(root, { onResult }) {
     }
     elements.pile.innerHTML = tableCards.map((card) => renderCard(card)).join('');
     elements.pileEmpty.textContent = state.tableNote ?? 'Chưa có lá bài nào trên bàn';
-    elements.pileEmpty.hidden = usesTanLayout || (tableCards.length > 0 && !state.betting) || Boolean(state.result && state.tableNote);
+    elements.pileEmpty.hidden = usesTanLayout || usesPhomLayout || (tableCards.length > 0 && !state.betting) || Boolean(state.result && state.tableNote);
     elements.log.replaceChildren(...(state.log ?? []).slice(-5).reverse().map((message) => {
       const entry = document.createElement('li');
       entry.textContent = message;
@@ -217,6 +229,8 @@ export function createTable(root, { onResult }) {
     elements.pile.replaceChildren();
     elements.tan.hidden = true;
     elements.tan.replaceChildren();
+    elements.phom.hidden = true;
+    elements.phom.replaceChildren();
     elements.pileEmpty.hidden = true;
     elements.log.replaceChildren();
     elements.logEmpty.hidden = false;

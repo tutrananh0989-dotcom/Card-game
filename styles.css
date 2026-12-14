@@ -293,6 +293,19 @@ button.tan-card-slot { border-color: #9db29f; }
 button.tan-card-slot:hover, button.tan-card-slot[aria-pressed='true'] { border-color: var(--gold); background: #385849; }
 .tan-card-slot.is-hinted { box-shadow: 0 0 .5rem #eacc78c7; outline: 1px solid var(--gold); }
 
+.phom-table { width: 100%; min-width: 0; }
+.phom-stage { color: #e3ede5; font-size: .8rem; }
+.phom-last { display: grid; justify-items: center; gap: .18rem; margin-block: .3rem; color: #d3e0d2; font-size: .72rem; }
+.phom-last:empty, .phom-revealed:empty { display: none; }
+.phom-last .card-svg { width: clamp(1.85rem, 6vw, 2.8rem); }
+.phom-revealed { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .28rem; }
+.phom-revealed li { min-width: 0; background: #15352b; padding: .25rem; border: 1px solid #526c59; border-radius: .35rem; font-size: .68rem; }
+.phom-revealed-row { margin-top: .16rem; }
+.phom-revealed-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: .12rem; }
+.phom-revealed-cards .card-svg { width: 1.08rem; }
+.hand-card:has(.phom-locked) { position: relative; }
+.phom-locked { position: absolute; inset: auto 0 0; border-radius: .2rem; background: #163c30; color: #fff0bd; font-size: clamp(.48rem, 1.6vw, .66rem); text-align: center; }
+
 .binh-board {
   max-width: 56rem;
   margin-inline: auto;
