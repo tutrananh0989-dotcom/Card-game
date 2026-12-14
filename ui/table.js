@@ -1,5 +1,6 @@
 import { getCardLabel } from '../core/deck.js';
 import { renderCard } from './card-renderer.js';
+import { createTanTable } from './tan-table.js';
 
 const seatPositions = {
   1: ['top'],
@@ -30,8 +31,14 @@ export function createTable(root, { onResult }) {
   let validMoves = [];
   let hinted = new Set();
   let hintMoveId;
+  let selectedTarget;
+  let hintedTarget;
   const selected = new Set();
   const actionButtons = new Map();
+  const tanTable = createTanTable(elements.tan, (targetId) => {
+    selectedTarget = targetId;
+    renderSelection();
+  });
 
   function renderSeats() {
     const opponents = state.players.slice(1);
@@ -94,7 +101,8 @@ export function createTable(root, { onResult }) {
 
   function matchesSelection(move) {
     const ids = move.cardIds ?? [];
-    return ids.length === selected.size && ids.every((id) => selected.has(id));
+    return (move.targetId === undefined || move.targetId === selectedTarget) &&
+      ids.length === selected.size && ids.every((id) => selected.has(id));
   }
 
   function renderSelection() {
@@ -120,6 +128,7 @@ export function createTable(root, { onResult }) {
       button.disabled = !validMoves.some((move) => move.label === label && matchesSelection(move));
       button.classList.toggle('is-hinted', validMoves.some((move) => move.id === hintMoveId && move.label === label));
     }
+    if (game.tableLayout === 'tan') tanTable.markTargets(selectedTarget, hintedTarget);
   }
 
   function renderActions() {
@@ -147,9 +156,16 @@ export function createTable(root, { onResult }) {
     elements.turn.classList.toggle('is-your-turn', !state.result && state.currentPlayerIndex === 0);
 
     const tableCards = state.tableCards ?? [];
+    const usesTanLayout = game.tableLayout === 'tan';
+    elements.tan.hidden = !usesTanLayout;
+    if (usesTanLayout) {
+      const targets = new Set(validMoves.flatMap(({ targetId }) => targetId === undefined ? [] : [targetId]));
+      selectedTarget = targets.size === 1 ? targets.values().next().value : undefined;
+      tanTable.render(state, targets);
+    }
     elements.pile.innerHTML = tableCards.map((card) => renderCard(card)).join('');
     elements.pileEmpty.textContent = state.tableNote ?? 'Chưa có lá bài nào trên bàn';
-    elements.pileEmpty.hidden = tableCards.length > 0 || Boolean(state.result && state.tableNote);
+    elements.pileEmpty.hidden = usesTanLayout || tableCards.length > 0 || Boolean(state.result && state.tableNote);
     elements.log.replaceChildren(...(state.log ?? []).slice(-5).reverse().map((message) => {
       const entry = document.createElement('li');
       entry.textContent = message;
@@ -175,6 +191,8 @@ export function createTable(root, { onResult }) {
     elements.turn.classList.remove('is-your-turn');
     elements.seats.replaceChildren();
     elements.pile.replaceChildren();
+    elements.tan.hidden = true;
+    elements.tan.replaceChildren();
     elements.pileEmpty.hidden = true;
     elements.log.replaceChildren();
     elements.logEmpty.hidden = false;
@@ -192,6 +210,7 @@ export function createTable(root, { onResult }) {
       selected.clear();
       hinted.clear();
       hintMoveId = undefined;
+      hintedTarget = undefined;
       elements.hintText.textContent = '';
       render();
     } catch {
@@ -225,11 +244,14 @@ export function createTable(root, { onResult }) {
       const move = hint?.move && validMoves.find(({ id }) => id === hint.move.id);
       hinted = new Set(move?.cardIds ?? []);
       hintMoveId = move?.id;
+      hintedTarget = move?.targetId;
+      if (hintedTarget !== undefined) selectedTarget = hintedTarget;
       elements.hintText.textContent = move && hint.explanation ? hint.explanation : 'Chưa có gợi ý cho lượt này.';
       renderSelection();
     } catch {
       hinted.clear();
       hintMoveId = undefined;
+      hintedTarget = undefined;
       elements.hintText.textContent = 'Chưa thể xem gợi ý cho lượt này.';
       renderSelection();
     }
@@ -243,6 +265,8 @@ export function createTable(root, { onResult }) {
     selected.clear();
     hinted.clear();
     hintMoveId = undefined;
+    selectedTarget = undefined;
+    hintedTarget = undefined;
     elements.hintText.textContent = '';
   }
 

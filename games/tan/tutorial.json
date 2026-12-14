@@ -1,0 +1,7 @@
+{
+  "objective": "Đánh hết bài sau khi nọc cạn. Trong đánh tự do, người còn bài cuối cùng bị tấn. Trong chéo cánh, đội có cả hai người hết bài trước thắng.",
+  "dealing": "Bốn người nhận tám lá mỗi người. Lá ngửa dưới đáy nọc xác định chất chủ và được rút sau cùng. Ai cầm 2 chủ có thể đổi lấy lá ngửa trong lượt mình khi nọc còn bài.",
+  "ranking": "Từ thấp đến cao là 2, 3, …, K, A. Đỡ bằng lá cùng chất cao hơn hoặc bằng lá chủ nếu lá tấn không phải chủ. Chỉ lá chủ cao hơn mới đỡ được lá chủ.",
+  "specialRules": "Mở lượt bằng một hoặc nhiều lá cùng hạng. Khi bồi, chọn lá trùng hạng với bất kỳ lá tấn hoặc đỡ trên bàn. Giới hạn là số lá người đỡ có lúc đầu lượt và tối đa tám lá, hoặc năm lá nếu bật giới hạn lượt đầu. Đỡ hết thì bỏ bài; ôm bài thì mất lượt tấn kế tiếp. Bốc bù từ người tấn chính đến các ghế bồi, người đỡ bốc cuối.",
+  "tips": "Khi đỡ, chọn lá tấn trên bàn rồi chọn lá đỡ trên tay. Giữ lá chủ mạnh cho cuối ván; dùng lá thường cùng chất cao hơn nếu có thể."
+}
