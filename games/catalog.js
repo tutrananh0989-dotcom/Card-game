@@ -31,6 +31,7 @@ export const catalog = [
     name: 'Tố cược & Chiến thuật',
     suit: '♥',
     games: [
+      { id: 'lieng', name: 'Liêng' },
       { id: 'xi-to', name: 'Xì tố' },
       { id: 'poker', name: 'Poker' },
     ],

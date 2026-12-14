@@ -1,6 +1,6 @@
 # Sòng Bài Việt - Chơi Với Bot
 
-Trang chơi bài Việt với bot ngay trên trình duyệt. Sảnh có **Tiến Lên Miền Nam**, **Tiến Lên Miền Bắc**, **Sâm Lốc**, **Bài Tấn**, **Bài Cào 3 Cây** và **Xì Dách**.
+Trang chơi bài với bot ngay trên trình duyệt. Các bàn chơi gồm **Tiến Lên Miền Nam**, **Tiến Lên Miền Bắc**, **Sâm Lốc**, **Bài Tấn**, **Bài Cào 3 Cây**, **Xì Dách**, **Liêng**, **Xì Tố 5 lá** và **Poker Texas Hold’em**.
 
 - [Luật Bài Cào 3 Cây](games/bai-cao/RULES.md)
 - [Luật Xì Dách](games/xi-dach/RULES.md)
@@ -8,6 +8,9 @@ Trang chơi bài Việt với bot ngay trên trình duyệt. Sảnh có **Tiến
 - [Luật Tiến Lên Miền Bắc](games/tien-len-mb/RULES.md)
 - [Luật Sâm Lốc](games/sam-loc/RULES.md)
 - [Luật Bài Tấn](games/tan/RULES.md)
+- [Luật Liêng](games/lieng/RULES.md)
+- [Luật Xì Tố 5 lá](games/xi-to/RULES.md)
+- [Luật Poker Texas Hold’em](games/poker/RULES.md)
 
 ## Chạy trên máy
 
@@ -29,7 +32,7 @@ Cài Node.js kèm npm, rồi chạy lệnh sau từ thư mục gốc:
 npm test
 ```
 
-Lệnh này gọi `node --test` để kiểm thử bộ bài và luật chơi. Bộ kiểm thử mô phỏng 200 ván Bài Cào, 200 ván Xì Dách, 500 ván Tiến Lên Miền Nam, 300 ván Tiến Lên Miền Bắc, 300 ván Sâm Lốc và 500 ván Bài Tấn không cần trình duyệt.
+Lệnh này gọi `node --test` để kiểm thử bộ bài, luật chơi và mô phỏng các ván không cần trình duyệt. Liêng, Xì Tố và Texas Hold’em mỗi trò có 300 ván mô phỏng.
 
 ## Thêm trò chơi
 

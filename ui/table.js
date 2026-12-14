@@ -69,6 +69,13 @@ export function createTable(root, { onResult }) {
         score.className = 'seat-score';
         score.textContent = player.scoreLabel ?? '';
         seat.append(cards, score);
+      } else if (player.publicCards?.length) {
+        cards.classList.add('seat-cards--revealed');
+        cards.innerHTML = cardBack + player.publicCards.map((card) => renderCard(card)).join('');
+        const hidden = document.createElement('span');
+        hidden.textContent = '1 lá úp';
+        cards.prepend(hidden);
+        seat.append(cards);
       } else {
         if (count > 0) cards.innerHTML = cardBack;
         const countLabel = document.createElement('span');
@@ -165,7 +172,7 @@ export function createTable(root, { onResult }) {
     }
     elements.pile.innerHTML = tableCards.map((card) => renderCard(card)).join('');
     elements.pileEmpty.textContent = state.tableNote ?? 'Chưa có lá bài nào trên bàn';
-    elements.pileEmpty.hidden = usesTanLayout || tableCards.length > 0 || Boolean(state.result && state.tableNote);
+    elements.pileEmpty.hidden = usesTanLayout || (tableCards.length > 0 && !state.betting) || Boolean(state.result && state.tableNote);
     elements.log.replaceChildren(...(state.log ?? []).slice(-5).reverse().map((message) => {
       const entry = document.createElement('li');
       entry.textContent = message;

@@ -1,0 +1,7 @@
+{
+  "objective": "Thắng hũ bằng năm lá tốt nhất hoặc khiến các ghế khác úp bỏ.",
+  "dealing": "Bàn 2–6 người dùng 52 lá. Mỗi ghế nhận hai lá tẩy. Cược mù nhỏ 5 Xu, cược mù lớn 10 Xu. Bốn vòng cược là Pre-flop, Flop (ba lá chung), Turn (một lá) và River (một lá). Bỏ một lá úp trước khi chia mỗi đợt bài chung.",
+  "ranking": "Chọn năm lá mạnh nhất từ bài tẩy và bài chung. A-2-3-4-5 là sảnh thấp nhất. So hạng bài rồi đến các lá quyết định; hòa đủ năm lá thì chia hũ, không so chất.",
+  "specialRules": "Pre-flop bắt đầu sau mù lớn, các vòng sau bắt đầu sau nút chia. Khi hai người chơi, nút chia đóng mù nhỏ, hành động trước ở Pre-flop và sau ở các vòng còn lại. Chiều chia chuyển một ghế sau mỗi ván trong phiên.",
+  "tips": "Bấm gợi ý để xem tay bài hiện tại và cơ hội ước tính từ bài đã thấy so với tỷ lệ Xu cần theo."
+}

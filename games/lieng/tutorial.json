@@ -1,0 +1,7 @@
+{
+  "objective": "Thắng hũ bằng tay ba lá mạnh nhất hoặc khiến các ghế khác úp bỏ.",
+  "dealing": "Bàn 2–6 người. Mỗi ghế góp đầu ván tối đa 5 Xu rồi nhận ba lá úp. Cược một vòng, có thể theo và tố nhiều lượt.",
+  "ranking": "Sáp > Liêng > Ảnh (Đĩ) > Điểm. Sáp so hạng bộ ba, Át cao nhất. Liêng là ba hạng liên tiếp, Q-K-A cao nhất và A-2-3 thấp nhất. Ba lá J/Q/K bất kỳ là Ảnh nếu không thành Sáp hoặc Liêng. Bài điểm lấy hàng đơn vị của tổng, Át tính 1 và lá 10/J/Q/K tính 10.",
+  "specialRules": "Tay đồng hạng chia hũ, kể cả Ảnh hoặc cùng số điểm. Chất bài không phân thắng thua. Tất tay có thể tạo hũ phụ.",
+  "tips": "Dùng gợi ý để xem hạng bài và cơ hội ước tính trước khi theo. Đối thủ có thể tố dù bài yếu."
+}
