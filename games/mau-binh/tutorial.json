@@ -1,0 +1,7 @@
+{
+  "objective": "Xếp ba chi theo thứ tự hợp lệ và thắng nhiều chi khi so bài với ba đối thủ.",
+  "dealing": "Mỗi người nhận 13 lá. Xếp 3 lá ở chi đầu, 5 lá ở chi giữa và 5 lá ở chi cuối. Kéo một lá lên lá khác hoặc bấm lần lượt hai lá để đổi chỗ.",
+  "ranking": "Chi cuối phải mạnh bằng hoặc hơn chi giữa, chi giữa mạnh bằng hoặc hơn chi đầu. Chi đầu chỉ có Mậu thầu, Một đôi hoặc Sám cô. Cùng hạng thì so bộ rồi so lá lẻ.",
+  "specialRules": "Chốt bài sai thứ tự bị binh lủng. Tới trắng với sảnh rồng, 6 đôi, 3 thùng hoặc 3 sảnh khi xếp đúng. Sập 3 chi trước một đối thủ nhân đôi điểm chi trong cặp so bài đó.",
+  "tips": "Bấm “Gợi ý xếp bài” để thử cách xếp hợp lệ. Kiểm tra tên từng chi và cảnh báo binh lủng trước khi chốt."
+}

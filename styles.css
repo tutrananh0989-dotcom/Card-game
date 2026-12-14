@@ -293,6 +293,42 @@ button.tan-card-slot { border-color: #9db29f; }
 button.tan-card-slot:hover, button.tan-card-slot[aria-pressed='true'] { border-color: var(--gold); background: #385849; }
 .tan-card-slot.is-hinted { box-shadow: 0 0 .5rem #eacc78c7; outline: 1px solid var(--gold); }
 
+.binh-board {
+  max-width: 56rem;
+  margin-inline: auto;
+  padding: clamp(.75rem, 2.5vw, 1.6rem);
+  border: 1px solid #526c59;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at top, #214938, #142921 68%);
+}
+
+.binh-board > h2 { font-size: clamp(1.55rem, 4vw, 2rem); }
+.binh-notice { margin-top: .65rem; padding: .55rem .7rem; color: #e3f4e7; background: #1b4938; border: 1px solid #599778; border-radius: .45rem; }
+.binh-notice.is-foul { color: #ffe2dc; background: #572c2a; border-color: #e5897e; }
+.binh-advice { margin-block: .65rem; color: #d3e0d2; font-size: .86rem; }
+.binh-rows { display: grid; gap: .5rem; margin-bottom: 1rem; }
+.binh-row { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 3fr); align-items: center; gap: .5rem; padding: .6rem; border: 1px solid #42604f; border-radius: .65rem; background: #142b23; }
+.binh-row h3 { display: grid; gap: .15rem; font-size: .95rem; }
+.binh-row h3 span:last-child { color: var(--gold); font-size: .82rem; }
+.binh-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 3.6rem)); gap: .32rem; }
+.binh-card { display: block; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: .35rem; background: transparent; }
+.binh-card .card-svg { pointer-events: none; }
+button.binh-card { cursor: grab; touch-action: manipulation; }
+button.binh-card[aria-pressed='true'] { outline: 2px solid var(--gold); transform: translateY(-.16rem); }
+.binh-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; margin-top: 1rem; }
+.binh-results:empty { display: none; }
+.binh-results > h2 { grid-column: 1 / -1; font-size: 1.12rem; }
+.binh-opponent { padding: .65rem; border: 1px solid #42604f; border-radius: .5rem; background: #142b23; }
+.binh-opponent h3 { color: var(--gold); font-size: .91rem; }
+.binh-opponent p, .binh-opponent-chi { font-size: .78rem; margin-top: .35rem; }
+.binh-mini-cards { display: flex; gap: .18rem; margin-top: .2rem; }
+.binh-mini-cards .card-svg { width: 1.4rem; }
+
+@media (max-width: 38rem) {
+  .binh-row { grid-template-columns: minmax(0, 1fr); }
+  .binh-row h3 { display: flex; justify-content: space-between; flex-wrap: wrap; }
+}
+
 .player-seat {
   grid-area: 3 / 2 / 4 / 5;
   justify-self: center;

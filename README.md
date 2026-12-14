@@ -11,6 +11,7 @@ Trang chơi bài với bot ngay trên trình duyệt. Các bàn chơi gồm **Ti
 - [Luật Liêng](games/lieng/RULES.md)
 - [Luật Xì Tố 5 lá](games/xi-to/RULES.md)
 - [Luật Poker Texas Hold’em](games/poker/RULES.md)
+- [Luật Mậu Binh](games/mau-binh/RULES.md)
 
 ## Chạy trên máy
 

@@ -58,7 +58,7 @@
           </div>
         </div>
 
-        <div class="table-layout">
+        <div class="table-layout" data-table="standardLayout">
           <div class="felt">
             <ul class="table-seats" aria-label="Ghế của các đối thủ" data-table="seats"></ul>
             <div class="table-center">
@@ -76,7 +76,7 @@
           </aside>
         </div>
 
-        <section class="player-panel" aria-labelledby="tieu-de-tay-bai">
+        <section class="player-panel" data-table="standardHand" aria-labelledby="tieu-de-tay-bai">
           <div class="section-heading hand-heading">
             <h2 id="tieu-de-tay-bai">Bài của bạn</h2>
             <span data-table="handCount"></span>
@@ -89,6 +89,17 @@
             <button class="button button--outline hint-button" type="button" data-table="hintButton"><span aria-hidden="true">✦</span> Gợi ý nước đi</button>
           </div>
           <p class="hint-text" data-table="hintText" role="status"></p>
+        </section>
+        <section class="binh-board" data-table="mauBinh" aria-labelledby="tieu-de-xep-bai" hidden>
+          <h2 class="display-font" id="tieu-de-xep-bai">Xếp ba chi</h2>
+          <p class="binh-notice" role="status"></p>
+          <p class="binh-advice" aria-live="polite"></p>
+          <div class="binh-rows"></div>
+          <div class="action-bar">
+            <button class="button button--outline" type="button" data-binh-hint>Gợi ý xếp bài</button>
+            <button class="button button--gold" type="button" data-binh-submit>Chốt bài</button>
+          </div>
+          <div class="binh-results"></div>
         </section>
       </section>
     </main>

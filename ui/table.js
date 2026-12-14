@@ -1,6 +1,7 @@
 import { getCardLabel } from '../core/deck.js';
 import { renderCard } from './card-renderer.js';
 import { createTanTable } from './tan-table.js';
+import { createMauBinhTable } from './mau-binh-table.js';
 
 const seatPositions = {
   1: ['top'],
@@ -35,6 +36,10 @@ export function createTable(root, { onResult }) {
   let hintedTarget;
   const selected = new Set();
   const actionButtons = new Map();
+  const mauBinhTable = createMauBinhTable(elements.mauBinh, {
+    submit: applyMove,
+    hint: () => game.getHint(state),
+  });
   const tanTable = createTanTable(elements.tan, (targetId) => {
     selectedTarget = targetId;
     renderSelection();
@@ -156,7 +161,7 @@ export function createTable(root, { onResult }) {
     elements.hintButton.disabled = validMoves.length === 0;
   }
 
-  function render() {
+  function renderStandard() {
     validMoves = state.currentPlayerIndex === 0 && !state.result ? game.getValidMoves(state) : [];
     elements.turn.textContent = state.result?.message ?? (state.result ? 'Ván bài đã kết thúc.' :
       state.currentPlayerIndex === 0 ? 'Đến lượt bạn' : `Đến lượt ${state.players[state.currentPlayerIndex].name}`);
@@ -183,6 +188,15 @@ export function createTable(root, { onResult }) {
     renderHand();
     renderActions();
     renderSelection();
+  }
+
+  function render() {
+    const arranging = game.tableLayout === 'mau-binh';
+    elements.standardLayout.hidden = arranging;
+    elements.standardHand.hidden = arranging;
+    elements.mauBinh.hidden = !arranging;
+    if (arranging) mauBinhTable.render(state);
+    else renderStandard();
 
     if (state.result && !reportedResult) {
       reportedResult = true;
@@ -194,6 +208,9 @@ export function createTable(root, { onResult }) {
 
   function showError() {
     stop();
+    elements.standardLayout.hidden = false;
+    elements.standardHand.hidden = false;
+    elements.mauBinh.hidden = true;
     elements.turn.textContent = 'Có lỗi khi chạy ván bài. Hãy thử mở ván mới.';
     elements.turn.classList.remove('is-your-turn');
     elements.seats.replaceChildren();
@@ -229,7 +246,7 @@ export function createTable(root, { onResult }) {
     try {
       const choice = game.getBotMove(state);
       const legal = choice && game.getValidMoves(state).find(({ id }) => id === choice.id);
-      if (legal) applyMove(legal);
+      if (legal) applyMove(choice);
       else showError();
     } catch {
       showError();
@@ -274,6 +291,7 @@ export function createTable(root, { onResult }) {
     hintMoveId = undefined;
     selectedTarget = undefined;
     hintedTarget = undefined;
+    mauBinhTable.reset();
     elements.hintText.textContent = '';
   }
 
