@@ -3,6 +3,7 @@ import { catalog } from '../games/catalog.js';
 import { games } from '../games/index.js';
 import { renderCard } from './card-renderer.js';
 import { createTable } from './table.js';
+import { tableText } from './table-copy.js';
 import { previewTutorial, tablePreview } from './table-preview.js';
 
 const byId = (id) => document.getElementById(id);
@@ -31,15 +32,41 @@ const gameOptions = byId('tuy-chon-tro-choi');
 const tutorial = byId('huong-dan');
 const tutorialStatus = byId('trang-thai-huong-dan');
 const tutorialContent = byId('noi-dung-huong-dan');
+const tableDrawer = byId('ngan-ban');
+const soundButton = byId('am-thanh');
 let activeGame;
 let lobbyFocus;
 let tutorialRequest;
+let audio;
+
+async function playCardSound() {
+  if (soundButton.getAttribute('aria-pressed') !== 'true') return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') await audio.resume();
+    if (soundButton.getAttribute('aria-pressed') !== 'true' || tableScreen.hidden) return;
+    const tap = audio.createOscillator();
+    const volume = audio.createGain();
+    const now = audio.currentTime;
+    tap.type = 'triangle';
+    tap.frequency.setValueAtTime(300, now);
+    tap.frequency.exponentialRampToValueAtTime(90, now + 0.085);
+    volume.gain.setValueAtTime(0.09, now);
+    volume.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    tap.connect(volume).connect(audio.destination);
+    tap.start(now);
+    tap.stop(now + 0.1);
+  } catch {
+    soundButton.setAttribute('aria-pressed', 'false');
+  }
+}
 
 function updateBalance() {
   byId('so-du').textContent = `${numbers.format(stats.chips)} Xu`;
 }
 
 const table = createTable(tableScreen, {
+  onMove: playCardSound,
   onResult(game, result) {
     if (game === tablePreview) return;
     if (Number.isInteger(result.nextButtonIndex)) nextButtons.set(game.id, result.nextButtonIndex);
@@ -80,6 +107,7 @@ function openTable(game, opener, defaults = {}) {
   byId('chon-ghe').hidden = counts.length < 2;
   byId('ten-ban').textContent = game.name;
   byId('sanh').hidden = true;
+  document.body.classList.add('at-table');
   tableScreen.hidden = false;
   startMatch();
   window.scrollTo(0, 0);
@@ -88,8 +116,10 @@ function openTable(game, opener, defaults = {}) {
 
 function showLobby() {
   table.stop();
+  if (tableDrawer.open) tableDrawer.close();
   activeGame = undefined;
   tableScreen.hidden = true;
+  document.body.classList.remove('at-table');
   byId('sanh').hidden = false;
   (lobbyFocus ?? byId('tieu-de-sanh')).focus();
 }
@@ -163,7 +193,7 @@ async function showTutorial() {
       const heading = document.createElement('dt');
       const text = document.createElement('dd');
       heading.textContent = label;
-      text.textContent = data[key];
+      text.textContent = tableText(data[key]);
       section.append(heading, text);
       return section;
     }));
@@ -190,7 +220,21 @@ byId('ve-sanh-logo').addEventListener('click', (event) => {
 });
 byId('mo-thong-ke').addEventListener('click', showStats);
 byId('mo-huong-dan').addEventListener('click', showTutorial);
-byId('van-moi').addEventListener('click', startMatch);
+byId('mo-ngan-ban').addEventListener('click', () => tableDrawer.showModal());
+byId('toc-do').addEventListener('change', (event) => table.setSpeed(Number(event.target.value)));
+soundButton.addEventListener('click', () => {
+  const enabled = soundButton.getAttribute('aria-pressed') === 'true';
+  soundButton.setAttribute('aria-pressed', String(!enabled));
+  if (!enabled) playCardSound();
+});
+byId('van-moi').addEventListener('click', () => {
+  tableDrawer.close();
+  startMatch();
+});
+byId('choi-van-moi').addEventListener('click', () => {
+  startMatch();
+  byId('ten-ban').focus({ preventScroll: true });
+});
 seatSelect.addEventListener('change', startMatch);
 gameOptions.addEventListener('change', startMatch);
 tutorial.addEventListener('close', () => {

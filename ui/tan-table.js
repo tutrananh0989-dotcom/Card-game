@@ -1,5 +1,6 @@
 import { getCardLabel, SUITS } from '../core/deck.js';
 import { renderCard } from './card-renderer.js';
+import { tableText } from './table-copy.js';
 
 export function createTanTable(root, onSelectTarget) {
   root.addEventListener('click', (event) => {
@@ -29,7 +30,7 @@ export function createTanTable(root, onSelectTarget) {
     const status = document.createElement('p');
     status.className = 'tan-bout-status';
     if (bout) {
-      status.textContent = `${state.players[bout.attacker].name} tấn ${state.players[bout.defender].name} · ${bout.pairs.length}/${bout.limit} lá tấn`;
+      status.textContent = tableText(`${state.players[bout.attacker].name} tấn ${state.players[bout.defender].name} · ${bout.pairs.length}/${bout.limit} lá tấn`);
     }
     const instruction = document.createElement('p');
     instruction.className = 'tan-bout-status';

@@ -1,8 +1,11 @@
-import { getCardLabel } from '../core/deck.js';
+import { compareCards, describeCombo, suitOrder } from '../core/climbing-helpers.js';
+import { getCardLabel, getRankValue } from '../core/deck.js';
 import { renderCard } from './card-renderer.js';
 import { createTanTable } from './tan-table.js';
 import { createMauBinhTable } from './mau-binh-table.js';
 import { renderPhomTable } from './phom-table.js';
+import { renderPileHistory } from './pile-history.js';
+import { tableText } from './table-copy.js';
 
 const seatPositions = {
   1: ['top'],
@@ -11,8 +14,27 @@ const seatPositions = {
   4: ['left', 'upper-left', 'upper-right', 'right'],
   5: ['left', 'upper-left', 'top', 'upper-right', 'right'],
 };
-
+const climbingGames = new Set(['tien-len-mn', 'tien-len-mb', 'sam-loc']);
 const cardBack = renderCard(null, { faceDown: true, decorative: true });
+const numbers = new Intl.NumberFormat('vi-VN');
+const formatXu = (count) => `${numbers.format(count)} Xu`;
+
+function waitForTurn(milliseconds, signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+    const finish = (elapsed) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      resolve(elapsed);
+    };
+    const cancel = () => finish(false);
+    const timer = setTimeout(() => finish(true), milliseconds);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
 
 function showCard(card, { flip = false, delay = 0, ...options } = {}) {
   const face = renderCard(card, options);
@@ -22,15 +44,36 @@ function showCard(card, { flip = false, delay = 0, ...options } = {}) {
   </span>`;
 }
 
-export function createTable(root, { onResult }) {
+function span(className, text) {
+  const element = document.createElement('span');
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+function moveCaption(move) {
+  if (!move.combo) return tableText(move.label);
+  const combo = describeCombo(move.combo);
+  return `${move.isChop ? 'Chặt' : 'Đánh'} ${combo[0].toLocaleUpperCase('vi')}${combo.slice(1)}`;
+}
+
+export function createTable(root, { onResult, onMove }) {
   const elements = Object.fromEntries(Array.from(root.querySelectorAll('[data-table]'), (element) =>
     [element.dataset.table, element],
   ));
   let game;
   let state;
-  let botTimer;
+  let match;
+  let speed = 950;
+  let phase;
+  let roundBreak;
   let reportedResult = false;
+  let startingChips;
+  let tableHistory = [];
+  let seatActions = new Map();
   let validMoves = [];
+  let orderedHand = [];
+  let sortOrder;
   let hinted = new Set();
   let hintMoveId;
   let selectedTarget;
@@ -38,7 +81,7 @@ export function createTable(root, { onResult }) {
   const selected = new Set();
   const actionButtons = new Map();
   const mauBinhTable = createMauBinhTable(elements.mauBinh, {
-    submit: applyMove,
+    submit: submitMove,
     hint: () => game.getHint(state),
   });
   const tanTable = createTanTable(elements.tan, (targetId) => {
@@ -46,70 +89,119 @@ export function createTable(root, { onResult }) {
     renderSelection();
   });
 
+  function playerBalance(index) {
+    const stack = state.betting?.players[index]?.stack;
+    if (stack !== undefined) {
+      return stack + (state.result?.payouts?.[index] ?? 0) + (state.result?.refunds?.[index] ?? 0);
+    }
+    const chips = index === 0 ? startingChips : 1000;
+    if (game.id !== 'bai-cao') return chips;
+    const matched = state.phase !== 'bet' || index < state.currentPlayerIndex;
+    return chips - (matched ? state.stake : 0) + (state.payouts?.[index] ?? 0);
+  }
+
   function renderSeats() {
     const opponents = state.players.slice(1);
     elements.seats.replaceChildren(...opponents.map((player, index) => {
+      const playerIndex = index + 1;
       const seat = document.createElement('li');
       seat.className = `table-seat seat--${seatPositions[opponents.length][index]}`;
-      const active = !state.result && state.currentPlayerIndex === index + 1;
+      const active = !state.result && !roundBreak && phase !== 'settling' && state.currentPlayerIndex === playerIndex;
+      const thinking = active && phase === 'thinking';
       seat.classList.toggle('is-active', active);
       if (active) seat.setAttribute('aria-current', 'true');
-      const name = document.createElement('span');
-      name.textContent = player.name;
-      seat.append(name);
-      if (player.roleLabel) {
-        const role = document.createElement('span');
-        role.className = 'seat-role';
-        role.textContent = player.roleLabel;
-        seat.append(role);
-      }
+
+      const name = tableText(player.name);
+      const identity = document.createElement('div');
+      identity.className = 'seat-identity';
+      const avatar = span(`seat-avatar seat-avatar--${playerIndex}`, name[0]);
+      avatar.setAttribute('aria-hidden', 'true');
+      const profile = document.createElement('div');
+      profile.className = 'seat-profile';
+      profile.append(span('seat-name', name), span('seat-balance', formatXu(playerBalance(playerIndex))));
+      identity.append(avatar, profile);
+      seat.append(identity);
+
       const count = player.hand?.length ?? player.cardCount ?? 0;
-      const cards = document.createElement('span');
-      cards.className = 'seat-cards';
+      const cards = span('seat-cards', '');
       if (player.revealed && player.hand?.length) {
         cards.classList.add('seat-cards--revealed');
         cards.innerHTML = player.hand.map((card, cardIndex) => showCard(card, {
           flip: state.result?.reveal, delay: (index + cardIndex) * 85,
         })).join('');
-        const score = document.createElement('span');
-        score.className = 'seat-score';
-        score.textContent = player.scoreLabel ?? '';
-        seat.append(cards, score);
+        seat.append(cards);
       } else if (player.publicCards?.length) {
         cards.classList.add('seat-cards--revealed');
-        cards.innerHTML = cardBack + player.publicCards.map((card) => renderCard(card)).join('');
-        const hidden = document.createElement('span');
-        hidden.textContent = '1 lá úp';
-        cards.prepend(hidden);
+        cards.innerHTML = renderCard(null, { faceDown: true }) + player.publicCards.map((card) => renderCard(card)).join('');
         seat.append(cards);
       } else {
-        if (count > 0) cards.innerHTML = cardBack;
-        const countLabel = document.createElement('span');
-        countLabel.textContent = `${count} lá`;
-        cards.append(countLabel);
+        const miniFan = span('seat-fan', '');
+        miniFan.setAttribute('aria-hidden', 'true');
+        miniFan.innerHTML = cardBack.repeat(Math.min(count, 3));
+        cards.append(miniFan);
         seat.append(cards);
+      }
+      cards.append(span('seat-count', `${count} lá`));
+
+      const role = state.betting ? tableText(player.roleLabel ?? '').replace(/^\d+ Xu(?: · |$)/, '') : tableText(player.roleLabel ?? '');
+      const detail = player.scoreLabel || role;
+      if (detail) seat.append(span(player.scoreLabel ? 'seat-score' : 'seat-role', detail));
+      const action = seatActions.get(playerIndex);
+      if (thinking || action) {
+        const pill = span('seat-action', thinking ? 'Đang suy nghĩ…' : action);
+        if (thinking) pill.classList.add('is-thinking');
+        seat.append(pill);
       }
       return seat;
     }));
+
+    const player = state.players[0];
+    const role = state.betting ? player.roleLabel?.replace(/^\d+ Xu(?: · |$)/, '') : player.roleLabel;
+    elements.playerSeat.classList.toggle('is-active', isHumanTurn());
+    elements.playerRole.textContent = role ? `Bạn · ${tableText(role)}` : 'Bạn';
+    elements.playerBalance.textContent = formatXu(playerBalance(0));
+    elements.handCount.textContent = `${player.hand.length} lá`;
+    elements.handStatus.textContent = player.scoreLabel ?? '';
   }
 
   function renderHand() {
     const player = state.players[0];
     const { hand } = player;
     const canSelect = !player.faceDown && validMoves.some((move) => move.cardIds?.length);
-    elements.hand.replaceChildren(...hand.map((card) => {
+    orderedHand = [...hand];
+    if (sortOrder) {
+      const byRank = climbingGames.has(game.id) ? compareCards : (first, second) =>
+        getRankValue(first.rank) - getRankValue(second.rank) || suitOrder[first.suit] - suitOrder[second.suit];
+      orderedHand.sort((first, second) => (sortOrder === 'suit' ? suitOrder[first.suit] - suitOrder[second.suit] : 0) || byRank(first, second));
+    }
+    const gaps = Math.max(1, hand.length - 1);
+    elements.hand.style.setProperty('--hand-gaps', gaps);
+    elements.hand.style.setProperty('--spread', Math.max(0.54, 0.98 - hand.length * 0.035));
+    elements.hand.replaceChildren(...orderedHand.map((card, index) => {
       const item = document.createElement(canSelect ? 'button' : 'span');
       item.className = 'hand-card';
+      const position = hand.length < 2 ? 0 : index / gaps * 2 - 1;
+      const spread = Math.min(gaps / 8, 1);
+      item.style.setProperty('--card-angle', `${position * spread * 12}deg`);
+      item.style.setProperty('--card-arc', `${position ** 2 * spread * 15}px`);
+      item.style.setProperty('--card-order', index + 1);
+      item.innerHTML = showCard(card, {
+        faceDown: player.faceDown, decorative: canSelect, flip: state.result?.reveal, delay: index * 85,
+      });
       if (canSelect) {
         item.type = 'button';
         item.dataset.cardId = card.id;
       }
+      if (player.lockedCardIds?.includes(card.id)) {
+        const badge = span('phom-locked', 'Đã ăn');
+        if (canSelect) badge.setAttribute('aria-hidden', 'true');
+        item.append(badge);
+      }
       return item;
     }));
-    elements.handCount.textContent = `${hand.length} lá`;
-    elements.handStatus.textContent = player.scoreLabel ?? '';
-    elements.playerRole.textContent = player.roleLabel ? `Bạn · ${player.roleLabel}` : 'Bạn';
     elements.handEmpty.hidden = hand.length > 0;
+    elements.sortButton.disabled = !isHumanTurn() || player.faceDown || hand.length < 2;
+    elements.sortButton.title = sortOrder === 'rank' ? 'Xếp theo chất' : 'Xếp theo hạng';
   }
 
   function matchesSelection(move) {
@@ -120,28 +212,17 @@ export function createTable(root, { onResult }) {
 
   function renderSelection() {
     const player = state.players[0];
-    player.hand.forEach((card, index) => {
+    orderedHand.forEach((card, index) => {
       const item = elements.hand.children[index];
-      const selectable = item.tagName === 'BUTTON';
       const isSelected = selected.has(card.id);
       const isHinted = hinted.has(card.id);
-      const isLocked = player.lockedCardIds?.includes(card.id);
       item.classList.toggle('is-selected', isSelected);
       item.classList.toggle('is-hinted', isHinted);
-      if (selectable) {
+      if (item.tagName === 'BUTTON') {
+        const locked = player.lockedCardIds?.includes(card.id) ? ', lá đã ăn' : '';
+        const hint = isHinted ? ', lá bài được gợi ý' : '';
         item.setAttribute('aria-pressed', String(isSelected));
-        item.setAttribute('aria-label', `${getCardLabel(card)}${isLocked ? ', lá đã ăn' : ''}${isHinted ? ', lá bài được gợi ý' : ''}`);
-      }
-      item.innerHTML = showCard(card, {
-        faceDown: player.faceDown, selected: isSelected, hint: isHinted, decorative: selectable,
-        flip: state.result?.reveal, delay: index * 85,
-      });
-      if (isLocked) {
-        const badge = document.createElement('span');
-        badge.className = 'phom-locked';
-        badge.textContent = 'Đã ăn';
-        if (selectable) badge.setAttribute('aria-hidden', 'true');
-        item.append(badge);
+        item.setAttribute('aria-label', `${getCardLabel(card)}${locked}${hint}`);
       }
     });
 
@@ -153,29 +234,29 @@ export function createTable(root, { onResult }) {
   }
 
   function renderActions() {
-    actionButtons.clear();
-    for (const { label } of validMoves) {
-      if (actionButtons.has(label)) continue;
+    const isClimbing = game && climbingGames.has(game.id);
+    const labels = isClimbing ? ['Đánh bài', 'Bỏ lượt', ...validMoves.map(({ label }) => label)] :
+      validMoves.length ? validMoves.map(({ label }) => label) : [...actionButtons.keys()];
+    for (const label of actionButtons.keys()) {
+      if (!labels.includes(label)) actionButtons.delete(label);
+    }
+    elements.actions.replaceChildren(...[...new Set(labels)].map((label) => {
+      if (actionButtons.has(label)) return actionButtons.get(label);
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'button button--gold';
-      button.textContent = label;
+      button.textContent = tableText(label);
       button.addEventListener('click', () => {
         const move = validMoves.find((candidate) => candidate.label === label && matchesSelection(candidate));
-        if (move) applyMove(move);
+        if (move) submitMove(move);
       });
       actionButtons.set(label, button);
-    }
-    elements.actions.replaceChildren(...actionButtons.values());
+      return button;
+    }));
     elements.hintButton.disabled = validMoves.length === 0;
   }
 
-  function renderStandard() {
-    validMoves = state.currentPlayerIndex === 0 && !state.result ? game.getValidMoves(state) : [];
-    elements.turn.textContent = state.result?.message ?? (state.result ? 'Ván bài đã kết thúc.' :
-      state.currentPlayerIndex === 0 ? 'Đến lượt bạn' : `Đến lượt ${state.players[state.currentPlayerIndex].name}`);
-    elements.turn.classList.toggle('is-your-turn', !state.result && state.currentPlayerIndex === 0);
-
+  function renderPile() {
     const tableCards = state.tableCards ?? [];
     const usesTanLayout = game.tableLayout === 'tan';
     const usesPhomLayout = game.tableLayout === 'phom';
@@ -185,37 +266,68 @@ export function createTable(root, { onResult }) {
     if (usesTanLayout) {
       const targets = new Set(validMoves.flatMap(({ targetId }) => targetId === undefined ? [] : [targetId]));
       selectedTarget = targets.size === 1 ? targets.values().next().value : undefined;
-      tanTable.render(state, targets);
+      tanTable.render(roundBreak?.tanState ?? state, targets);
     }
-    elements.pile.innerHTML = tableCards.map((card) => renderCard(card, { faceDown: card === null })).join('');
-    elements.pileEmpty.textContent = state.tableNote ?? 'Chưa có lá bài nào trên bàn';
-    elements.pileEmpty.hidden = usesTanLayout || usesPhomLayout || (tableCards.length > 0 && !state.tableNote) ||
-      Boolean(state.result && state.tableNote);
-    elements.log.replaceChildren(...(state.log ?? []).slice(-5).reverse().map((message) => {
-      const entry = document.createElement('li');
-      entry.textContent = message;
-      return entry;
-    }));
-    elements.logEmpty.hidden = elements.log.childElementCount > 0;
-    renderSeats();
-    renderHand();
-    renderActions();
-    renderSelection();
+
+    if (tableHistory.length) {
+      elements.pile.replaceChildren(...renderPileHistory(tableHistory));
+    } else if (state.variant === 'holdem') {
+      const community = document.createElement('div');
+      community.className = 'community-cards';
+      community.setAttribute('aria-label', 'Năm vị trí bài chung');
+      community.innerHTML = Array.from({ length: 5 }, (_, index) => tableCards[index]
+        ? renderCard(tableCards[index])
+        : '<span class="community-slot" aria-hidden="true">♠</span>').join('');
+      elements.pile.replaceChildren(community);
+    } else {
+      elements.pile.innerHTML = tableCards.map((card) => renderCard(card, { faceDown: card === null })).join('');
+    }
+    const note = roundBreak?.note ?? state.tableNote;
+    elements.pileEmpty.textContent = tableText(note ?? 'Chưa có lá bài nào trên bàn');
+    elements.pileEmpty.hidden = usesTanLayout || usesPhomLayout || (state.result && !note) ||
+      (!note && (tableHistory.length > 0 || tableCards.length > 0));
+  }
+
+  function isHumanTurn() {
+    return !state.result && !phase && state.currentPlayerIndex === 0;
   }
 
   function render() {
     const arranging = game.tableLayout === 'mau-binh';
+    const humanTurn = isHumanTurn();
+    const nextName = state.players[state.currentPlayerIndex]?.name;
+    const nextTurn = state.result ? 'Ván bài đã kết thúc' : state.currentPlayerIndex === 0 ? 'Lượt của bạn' : `Lượt của ${tableText(nextName)}`;
+    elements.turn.textContent = roundBreak ? `${roundBreak.label} — ${nextTurn}` :
+      state.result ? tableText(state.result.message ?? 'Ván bài đã kết thúc.') : phase === 'settling' ? 'Đang chuyển lượt…' : nextTurn;
+    elements.turn.classList.toggle('is-your-turn', humanTurn);
+    elements.turn.classList.toggle('is-round-break', Boolean(roundBreak));
+    elements.replay.hidden = !state.result || Boolean(roundBreak);
     elements.standardLayout.hidden = arranging;
     elements.standardHand.hidden = arranging;
     elements.mauBinh.hidden = !arranging;
-    if (arranging) mauBinhTable.render(state);
-    else renderStandard();
+    elements.felt.dataset.layout = game.tableLayout ?? (state.variant === 'holdem' ? 'poker' : 'standard');
+
+    renderSeats();
+    if (arranging) {
+      mauBinhTable.render(state, humanTurn);
+    } else {
+      validMoves = humanTurn ? game.getValidMoves(state) : [];
+      renderPile();
+      renderHand();
+      renderActions();
+      renderSelection();
+    }
+
+    elements.log.replaceChildren(...[...(state.log ?? [])].reverse().map((message) => {
+      const entry = document.createElement('li');
+      entry.textContent = tableText(message);
+      return entry;
+    }));
+    elements.logEmpty.hidden = elements.log.childElementCount > 0;
 
     if (state.result && !reportedResult) {
       reportedResult = true;
       onResult(game, state.result);
-    } else if (!state.result && state.currentPlayerIndex !== 0) {
-      botTimer = setTimeout(playBot, 650);
     }
   }
 
@@ -225,13 +337,12 @@ export function createTable(root, { onResult }) {
     elements.standardHand.hidden = false;
     elements.mauBinh.hidden = true;
     elements.turn.textContent = 'Có lỗi khi chạy ván bài. Hãy thử mở ván mới.';
-    elements.turn.classList.remove('is-your-turn');
+    elements.turn.classList.remove('is-your-turn', 'is-round-break');
+    elements.replay.hidden = false;
     elements.seats.replaceChildren();
     elements.pile.replaceChildren();
     elements.tan.hidden = true;
-    elements.tan.replaceChildren();
     elements.phom.hidden = true;
-    elements.phom.replaceChildren();
     elements.pileEmpty.hidden = true;
     elements.log.replaceChildren();
     elements.logEmpty.hidden = false;
@@ -239,45 +350,114 @@ export function createTable(root, { onResult }) {
     elements.handCount.textContent = '';
     elements.handStatus.textContent = '';
     elements.playerRole.textContent = 'Bạn';
+    elements.playerBalance.textContent = '';
+    elements.playerSeat.classList.remove('is-active');
     elements.handEmpty.hidden = true;
+    elements.sortButton.disabled = true;
     renderActions();
   }
 
-  function applyMove(move) {
+  function recordPlay(previous, move, caption) {
+    const actor = previous.currentPlayerIndex;
+    let cards = move.combo?.cards;
+    if (game.id === 'catte') {
+      const play = (state.plays.length ? state.plays : state.history.at(-1)?.plays)?.at(-1);
+      if (play) cards = [play.faceDown ? null : play.card];
+    } else if (!game.id && state.tableCards?.length) {
+      cards = state.tableCards;
+    }
+    if (cards?.length) {
+      const name = tableText(previous.players[actor].name);
+      tableHistory.push({
+        cards,
+        angle: Math.random() * 14 - 7,
+        caption: `${name} vừa ${caption[0].toLocaleLowerCase('vi')}${caption.slice(1)}${!move.combo && cards[0] ? ` · ${getCardLabel(cards[0])}` : ''}`,
+      });
+    }
+
+    if ((previous.trick || move.combo) && state.trick === null && tableHistory.length) {
+      return { label: 'Vòng mới' };
+    }
+    if (game.id === 'catte' && state.history.length > previous.history.length) {
+      return { label: state.result ? 'Hết vòng so bài' : 'Vòng mới', note: previous.tableNote };
+    }
+    if (previous.bout?.pairs.length && (!state.bout || state.boutNumber !== previous.boutNumber)) {
+      const defense = previous.players[actor].hand.find(({ id }) => id === move.cardIds?.[0]);
+      const pairs = previous.bout.pairs.map((pair) => pair.attack.id === move.targetId ? { ...pair, defense } : pair);
+      return {
+        label: state.result ? 'Hết lượt tấn' : 'Lượt tấn mới',
+        tanState: { ...previous, bout: { ...previous.bout, pairs } },
+      };
+    }
+    return undefined;
+  }
+
+  function makeMove(move, isBot) {
+    const previous = state;
+    const offered = game.getValidMoves(previous).find(({ id }) => id === move?.id);
+    if (!offered) throw new Error('Không tìm được nước đi hợp lệ.');
+    const caption = moveCaption(offered);
+    state = game.applyMove(state, move);
+    if (isBot) seatActions.set(previous.currentPlayerIndex, caption);
+    roundBreak = recordPlay(previous, offered, caption);
+    phase = isBot || roundBreak ? 'settling' : undefined;
+    selected.clear();
+    hinted.clear();
+    selectedTarget = undefined;
+    hintMoveId = undefined;
+    hintedTarget = undefined;
+    elements.hintText.textContent = '';
+    onMove?.();
+    render();
+  }
+
+  async function runTurns(signal, humanMove) {
     try {
-      state = game.applyMove(state, move);
-      selected.clear();
-      hinted.clear();
-      hintMoveId = undefined;
-      hintedTarget = undefined;
-      elements.hintText.textContent = '';
-      render();
+      if (humanMove) makeMove(humanMove, false);
+      while (!signal.aborted) {
+        if (phase === 'settling') {
+          if (!await waitForTurn(roundBreak ? 850 : 350, signal) || signal.aborted) return;
+          if (roundBreak) {
+            roundBreak = undefined;
+            tableHistory = [];
+            seatActions.clear();
+          }
+          phase = undefined;
+          if (state.result || state.currentPlayerIndex === 0) render();
+        }
+        if (state.result || state.currentPlayerIndex === 0) return;
+        phase = 'thinking';
+        render();
+        if (!await waitForTurn(speed, signal) || signal.aborted) return;
+        makeMove(game.getBotMove(state), true);
+      }
     } catch {
-      showError();
+      if (!signal.aborted) showError();
     }
   }
 
-  function playBot() {
-    try {
-      const choice = game.getBotMove(state);
-      const legal = choice && game.getValidMoves(state).find(({ id }) => id === choice.id);
-      if (legal) applyMove(choice);
-      else showError();
-    } catch {
-      showError();
-    }
+  function submitMove(move) {
+    if (state && isHumanTurn()) void runTurns(match.signal, move);
   }
 
   elements.hand.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-card-id]');
-    if (!state || !button || button.disabled) return;
+    if (!state || !isHumanTurn() || !button) return;
     const { cardId } = button.dataset;
     if (selected.has(cardId)) selected.delete(cardId);
     else selected.add(cardId);
     renderSelection();
   });
 
+  elements.sortButton.addEventListener('click', () => {
+    if (!state || !isHumanTurn()) return;
+    sortOrder = sortOrder === 'rank' ? 'suit' : 'rank';
+    renderHand();
+    renderSelection();
+  });
+
   elements.hintButton.addEventListener('click', () => {
+    if (!state || !isHumanTurn()) return;
     try {
       const hint = game.getHint(state);
       const move = hint?.move && validMoves.find(({ id }) => id === hint.move.id);
@@ -285,7 +465,7 @@ export function createTable(root, { onResult }) {
       hintMoveId = move?.id;
       hintedTarget = move?.targetId;
       if (hintedTarget !== undefined) selectedTarget = hintedTarget;
-      elements.hintText.textContent = move && hint.explanation ? hint.explanation : 'Chưa có gợi ý cho lượt này.';
+      elements.hintText.textContent = move && hint.explanation ? tableText(hint.explanation) : 'Chưa có gợi ý cho lượt này.';
       renderSelection();
     } catch {
       hinted.clear();
@@ -297,10 +477,17 @@ export function createTable(root, { onResult }) {
   });
 
   function stop() {
-    clearTimeout(botTimer);
+    match?.abort();
     game = undefined;
     state = undefined;
+    phase = undefined;
+    roundBreak = undefined;
+    tableHistory = [];
+    seatActions = new Map();
     validMoves = [];
+    orderedHand = [];
+    sortOrder = undefined;
+    actionButtons.clear();
     selected.clear();
     hinted.clear();
     hintMoveId = undefined;
@@ -313,17 +500,24 @@ export function createTable(root, { onResult }) {
   function start(nextGame, options) {
     stop();
     game = nextGame;
+    startingChips = options.chips ?? 1000;
+    match = new AbortController();
     reportedResult = false;
     try {
       state = game.createInitialState(options);
       if (!Object.hasOwn(seatPositions, state.players.length - 1)) {
         throw new RangeError('Bàn cần từ 2 đến 6 người chơi.');
       }
-      render();
+      if (state.result || state.currentPlayerIndex === 0) render();
+      else void runTurns(match.signal);
     } catch {
       showError();
     }
   }
 
-  return { start, stop };
+  return {
+    start,
+    stop,
+    setSpeed(milliseconds) { speed = milliseconds; },
+  };
 }

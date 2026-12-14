@@ -26,7 +26,7 @@ function pip(suit, x, y, size, inverted = false) {
 
 function front({ rank, suit }) {
   const ink = SUITS[suit].color === 'red' ? '#b4223b' : '#182523';
-  const corner = `<text x="13" y="20" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700">${rank}</text>${pip(suit, 13, 28, 9)}`;
+  const corner = `<text x="14" y="21" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700">${rank}</text>${pip(suit, 14, 30, 10)}`;
   const positions = pipPositions[rank];
   let center;
   if (positions) {
@@ -63,7 +63,7 @@ export function renderCard(card, { faceDown = false, selected = false, disabled 
 
   const label = faceDown ? 'Lá bài úp' : getCardLabel(card);
   const accessibility = decorative ? 'aria-hidden="true"' : `role="img" aria-label="${label}"`;
-  const border = hint ? '#ffd16e' : selected ? '#399b75' : '#c7bd9f';
+  const border = selected || hint ? '#ffd16e' : '#c7bd9f';
   const glow = hint ? 'style="filter:drop-shadow(0 0 5px #ffc65b)"' : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" class="card-svg" viewBox="0 0 100 140" ${accessibility} focusable="false" opacity="${disabled ? 0.56 : 1}" ${glow}>

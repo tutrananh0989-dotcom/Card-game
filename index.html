@@ -2,7 +2,7 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Sòng Bài Việt, nơi chơi các trò chơi bài Việt với bot ngay trên trình duyệt.">
     <meta name="theme-color" content="#111e1a">
     <title>Sòng Bài Việt - Chơi Với Bot</title>
@@ -22,8 +22,8 @@
       </div>
     </header>
 
-    <main class="shell">
-      <div id="sanh">
+    <main>
+      <div class="shell" id="sanh">
         <section class="hero" aria-labelledby="tieu-de-sanh">
           <div class="hero-copy">
             <h1 class="display-font" id="tieu-de-sanh" tabindex="-1">Sòng Bài Việt <span>Chơi với bot</span></h1>
@@ -44,64 +44,108 @@
       </div>
 
       <section class="table-screen" id="ban-choi" aria-labelledby="ten-ban" hidden>
-        <button class="back-button" id="ve-sanh" type="button"><span aria-hidden="true">←</span> Về sảnh</button>
-        <div class="section-heading table-heading">
-          <h1 class="display-font" id="ten-ban" tabindex="-1"></h1>
-          <div class="table-tools">
-            <label class="seat-picker" id="chon-ghe" hidden>
-              Số ghế
-              <select id="so-ghe"></select>
-            </label>
-            <div class="game-options" id="tuy-chon-tro-choi"></div>
-            <button class="button button--outline" id="mo-huong-dan" type="button" aria-haspopup="dialog">Hướng dẫn luật chơi</button>
-            <button class="button button--outline" id="van-moi" type="button">Ván mới</button>
+        <header class="table-toolbar">
+          <div class="table-identity">
+            <button class="table-tool" id="ve-sanh" type="button" aria-label="Quay lại sảnh" title="Quay lại sảnh">
+              <span class="tool-icon" aria-hidden="true">←</span><span class="tool-caption">Sảnh</span>
+            </button>
+            <h1 class="display-font" id="ten-ban" tabindex="-1"></h1>
           </div>
-        </div>
+          <div class="table-tools">
+            <label class="table-tool speed-tool">
+              <span class="tool-caption">Tốc độ</span>
+              <select id="toc-do" aria-label="Tốc độ chơi">
+                <option value="1400">Chậm</option>
+                <option value="950" selected>Vừa</option>
+                <option value="450">Nhanh</option>
+              </select>
+            </label>
+            <button class="table-tool" id="am-thanh" type="button" aria-label="Âm thanh" aria-pressed="false" title="Âm thanh">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H3v6h3l5 4z"/>
+                <path class="sound-off" d="m16 10 4 4m0-4-4 4"/>
+                <path class="sound-on" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+              </svg>
+              <span class="tool-caption">Âm thanh</span>
+            </button>
+            <button class="table-tool" id="mo-ngan-ban" type="button" aria-label="Nhật ký ván đấu và tùy chọn" aria-haspopup="dialog" title="Nhật ký ván đấu và tùy chọn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/>
+              </svg>
+              <span class="tool-caption">Nhật ký</span>
+            </button>
+          </div>
+        </header>
 
-        <div class="table-layout" data-table="standardLayout">
-          <div class="felt">
-            <ul class="table-seats" aria-label="Ghế của các đối thủ" data-table="seats"></ul>
-            <div class="table-center">
-              <p class="turn-indicator" data-table="turn" role="status"></p>
+        <div class="felt" data-table="felt">
+          <ul class="table-seats" aria-label="Ghế của các đối thủ" data-table="seats"></ul>
+          <div class="table-center">
+            <p class="turn-indicator" data-table="turn" role="status"></p>
+            <div class="center-board" data-table="standardLayout">
               <div class="table-pile" data-table="pile" aria-label="Các lá bài trên bàn"></div>
               <div class="tan-table" data-table="tan" hidden></div>
               <div class="phom-table" data-table="phom" hidden></div>
               <p class="pile-empty" data-table="pileEmpty">Chưa có lá bài nào trên bàn</p>
             </div>
-            <div class="player-seat"><span aria-hidden="true">♠</span> <strong data-table="playerRole">Bạn</strong></div>
+            <section class="binh-board" data-table="mauBinh" aria-label="Xếp ba chi" hidden>
+              <div class="binh-content">
+                <p class="binh-notice" role="status"></p>
+                <p class="binh-advice" aria-live="polite"></p>
+                <div class="binh-rows"></div>
+                <div class="binh-results"></div>
+              </div>
+              <div class="action-bar">
+                <button class="button button--outline" type="button" data-binh-hint>Gợi ý xếp bài</button>
+                <button class="button button--gold" type="button" data-binh-submit>Chốt bài</button>
+              </div>
+            </section>
+            <button class="button button--gold result-replay" id="choi-van-moi" data-table="replay" type="button" hidden>Chơi ván mới</button>
           </div>
-          <aside class="action-log" aria-labelledby="tieu-de-dien-bien">
-            <h2 id="tieu-de-dien-bien">Diễn biến</h2>
-            <ol data-table="log"></ol>
-            <p data-table="logEmpty">Chưa có diễn biến.</p>
-          </aside>
+
+          <section class="player-panel" aria-label="Bài của bạn">
+            <div class="hand-controls" data-table="standardHand">
+              <p class="hint-text" data-table="hintText" role="status"></p>
+              <div class="action-bar">
+                <div class="move-actions" data-table="actions"></div>
+                <button class="button button--outline" type="button" data-table="sortButton">Xếp bài</button>
+                <button class="button button--outline hint-button" type="button" data-table="hintButton"><span aria-hidden="true">✦</span> Gợi ý</button>
+              </div>
+              <div class="player-hand" data-table="hand" role="group" aria-label="Các lá bài trên tay"></div>
+              <p class="hand-empty" data-table="handEmpty" hidden>Bạn đã hết bài.</p>
+            </div>
+            <div class="player-seat" data-table="playerSeat">
+              <span class="player-avatar" aria-hidden="true">♠</span>
+              <strong data-table="playerRole">Bạn</strong>
+              <span class="player-balance" data-table="playerBalance"></span>
+              <span data-table="handCount"></span>
+              <span class="hand-status" data-table="handStatus"></span>
+            </div>
+          </section>
         </div>
 
-        <section class="player-panel" data-table="standardHand" aria-labelledby="tieu-de-tay-bai">
-          <div class="section-heading hand-heading">
-            <h2 id="tieu-de-tay-bai">Bài của bạn</h2>
-            <span data-table="handCount"></span>
-            <span class="hand-status" data-table="handStatus"></span>
+        <dialog class="table-drawer" id="ngan-ban" aria-labelledby="tieu-de-dien-bien">
+          <div class="drawer-heading">
+            <h2 class="display-font" id="tieu-de-dien-bien">Nhật ký ván đấu</h2>
+            <form method="dialog"><button class="table-tool" type="submit" aria-label="Đóng nhật ký"><span class="tool-icon" aria-hidden="true">×</span></button></form>
           </div>
-          <div class="player-hand" data-table="hand" role="group" aria-label="Chọn các lá bài trên tay"></div>
-          <p class="hand-empty" data-table="handEmpty" hidden>Bạn đã hết bài.</p>
-          <div class="action-bar">
-            <div class="move-actions" data-table="actions"></div>
-            <button class="button button--outline hint-button" type="button" data-table="hintButton"><span aria-hidden="true">✦</span> Gợi ý nước đi</button>
+          <div class="drawer-tools">
+            <div class="drawer-buttons">
+              <button class="button button--outline" id="mo-huong-dan" type="button" aria-haspopup="dialog">Hướng dẫn</button>
+              <button class="button button--gold" id="van-moi" type="button">Ván mới</button>
+            </div>
+            <div class="drawer-options">
+              <label class="seat-picker" id="chon-ghe" hidden>
+                Số ghế
+                <select id="so-ghe"></select>
+              </label>
+              <div class="game-options" id="tuy-chon-tro-choi"></div>
+            </div>
           </div>
-          <p class="hint-text" data-table="hintText" role="status"></p>
-        </section>
-        <section class="binh-board" data-table="mauBinh" aria-labelledby="tieu-de-xep-bai" hidden>
-          <h2 class="display-font" id="tieu-de-xep-bai">Xếp ba chi</h2>
-          <p class="binh-notice" role="status"></p>
-          <p class="binh-advice" aria-live="polite"></p>
-          <div class="binh-rows"></div>
-          <div class="action-bar">
-            <button class="button button--outline" type="button" data-binh-hint>Gợi ý xếp bài</button>
-            <button class="button button--gold" type="button" data-binh-submit>Chốt bài</button>
+          <div class="action-log">
+            <ol data-table="log"></ol>
+            <p data-table="logEmpty">Chưa có diễn biến.</p>
           </div>
-          <div class="binh-results"></div>
-        </section>
+        </dialog>
       </section>
     </main>
 

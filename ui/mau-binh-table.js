@@ -1,8 +1,10 @@
 import { getCardLabel } from '../core/deck.js';
 import { chiNames, evaluateLayout } from '../games/mau-binh/engine.js';
 import { renderCard } from './card-renderer.js';
+import { tableText } from './table-copy.js';
 
 export function createMauBinhTable(root, { submit, hint }) {
+  const content = root.querySelector('.binh-content');
   const rows = root.querySelector('.binh-rows');
   const notice = root.querySelector('.binh-notice');
   const advice = root.querySelector('.binh-advice');
@@ -13,9 +15,10 @@ export function createMauBinhTable(root, { submit, hint }) {
   let hand;
   let layout;
   let selection;
+  let canAct;
   let explanation = '';
 
-  const editing = () => state?.currentPlayerIndex === 0 && !state.players[0].layout;
+  const editing = () => canAct && !state.players[0].layout;
   const signed = (value) => value > 0 ? '+' + value : String(value);
 
   function renderResults() {
@@ -29,9 +32,9 @@ export function createMauBinhTable(root, { submit, hint }) {
       const section = document.createElement('section');
       section.className = 'binh-opponent';
       const title = document.createElement('h3');
-      title.textContent = `${opponent.name} · ${signed(match.points)} chi cho bạn`;
+      title.textContent = `${tableText(opponent.name)} · ${signed(match.points)} chi cho bạn`;
       const rule = document.createElement('p');
-      rule.textContent = match.reason;
+      rule.textContent = tableText(match.reason);
       section.append(title, rule);
       opponent.layout.forEach((chi, index) => {
         const line = document.createElement('div');
@@ -54,7 +57,7 @@ export function createMauBinhTable(root, { submit, hint }) {
     const warning = evaluation.foul ? 'Binh lủng. Chi cuối phải mạnh bằng hoặc hơn chi giữa, và chi giữa phải mạnh bằng hoặc hơn chi đầu.' :
       evaluation.special ? `Tới trắng · ${evaluation.special.name}` : 'Thứ tự ba chi hợp lệ.';
     notice.classList.toggle('is-foul', evaluation.foul);
-    notice.textContent = state.result ? `${state.result.message} ${warning}` : warning;
+    notice.textContent = warning;
     advice.textContent = active ? explanation || 'Kéo một lá lên lá khác, hoặc bấm lần lượt hai lá để đổi chỗ.' :
       state.result ? '' : 'Đã chốt bài. Đang đợi các đối thủ xếp xong.';
     hintButton.disabled = !active;
@@ -137,7 +140,7 @@ export function createMauBinhTable(root, { submit, hint }) {
     const byId = new Map(hand.map((card) => [card.id, card]));
     layout = suggestion.move.layout.map((chi) => chi.map((id) => byId.get(id)));
     selection = undefined;
-    explanation = suggestion.explanation;
+    explanation = tableText(suggestion.explanation);
     draw();
   });
   submitButton.addEventListener('click', () => {
@@ -145,8 +148,10 @@ export function createMauBinhTable(root, { submit, hint }) {
   });
 
   return {
-    render(next) {
+    render(next, interactive) {
+      const showResults = !state?.result && next.result;
       state = next;
+      canAct = interactive;
       const player = state.players[0];
       if (player.hand !== hand) {
         hand = player.hand;
@@ -157,13 +162,16 @@ export function createMauBinhTable(root, { submit, hint }) {
         selection = undefined;
       }
       draw();
+      if (showResults) content.scrollTop = results.offsetTop;
     },
     reset() {
       state = undefined;
+      canAct = false;
       hand = undefined;
       layout = undefined;
       selection = undefined;
       explanation = '';
+      content.scrollTop = 0;
     },
   };
 }

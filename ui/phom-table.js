@@ -1,4 +1,8 @@
+import { suitOrder } from '../core/climbing-helpers.js';
+import { getCardLabel, getRankValue } from '../core/deck.js';
 import { renderCard } from './card-renderer.js';
+import { renderPileHistory } from './pile-history.js';
+import { tableText } from './table-copy.js';
 
 const phaseLabels = {
   acquire: 'Ăn bài hoặc bốc nọc', discard: 'Đánh một lá rác', lay: 'Hạ phỏm trước khi đánh chốt',
@@ -9,16 +13,14 @@ export function renderPhomTable(root, state) {
   const summary = document.createElement('p');
   summary.className = 'phom-stage';
   summary.textContent = `${phaseLabels[state.phase]} · Nọc còn ${state.stock.length} lá`;
-  const last = state.discards.at(-1);
   const discard = document.createElement('div');
-  discard.className = 'phom-last';
-  if (last) {
-    const label = document.createElement('span');
-    label.textContent = `Lá cuối · ${state.players[last.from].name}${last.turn === 4 ? ' · Chốt' : ''}`;
-    const face = document.createElement('div');
-    face.innerHTML = renderCard(last.card);
-    discard.append(label, face);
-  }
+  discard.className = 'table-pile phom-discards';
+  discard.setAttribute('aria-label', 'Các lá rác trên bàn');
+  discard.append(...renderPileHistory(state.discards.map(({ card, from, turn }) => ({
+    cards: [card],
+    angle: (getRankValue(card.rank) * 4 + suitOrder[card.suit]) % 15 - 7,
+    caption: `${tableText(state.players[from].name)} vừa đánh ${turn === 4 ? 'chốt' : 'rác'} · ${getCardLabel(card)}`,
+  }))));
 
   const visible = document.createElement('ul');
   visible.className = 'phom-revealed';
@@ -27,7 +29,7 @@ export function renderPhomTable(root, state) {
     if (!player.laid) return;
     const seat = document.createElement('li');
     const title = document.createElement('strong');
-    title.textContent = player.phoms.length ? player.name : `${player.name} · Móm`;
+    title.textContent = tableText(player.phoms.length ? player.name : `${player.name} · Móm`);
     seat.append(title);
     player.phoms.forEach((phom, index) => {
       const row = document.createElement('div');

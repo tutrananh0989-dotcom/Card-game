@@ -43,5 +43,5 @@ export const previewTutorial = {
   dealing: 'Bạn có sẵn bảy lá bài ngửa. Các ghế bot minh họa vị trí người chơi.',
   ranking: 'Bạn có thể chọn bất kỳ lá nào còn trên tay.',
   specialRules: 'Mỗi lần đánh một lá. Chọn “Ván mới” để chia lại bài mẫu.',
-  tips: 'Bấm “Gợi ý nước đi” để xem lá bài được viền vàng và lý do đề xuất.',
+  tips: 'Bấm “Gợi ý” để xem lá bài được viền vàng và lý do đề xuất.',
 };
